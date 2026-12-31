@@ -27,6 +27,19 @@ function findIcon(html,page){
   }
   return fallback;
 }
+function metadata(html){
+  const title=html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1];
+  const fields=new Map();
+  for(const [tag] of html.matchAll(/<meta\s[^>]+>/gi)){
+    const attrs={};
+    for(const m of tag.matchAll(/\s(name|property|content)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)){
+      attrs[m[1].toLowerCase()]=m[2]??m[3]??m[4];
+    }
+    fields.set((attrs.name||attrs.property)?.toLowerCase(),attrs.content);
+  }
+  return {title:(fields.get('og:title')||title||'').trim().slice(0,300),
+    description:(fields.get('description')||fields.get('og:description')||'').trim().slice(0,600)};
+}
 function probe(u,address,signal){
   return new Promise((resolve,reject)=>{
     const client=u.protocol==='https:'?https:http;
@@ -47,7 +60,7 @@ function probe(u,address,signal){
         const maintenance=/\b(under (?:scheduled )?maintenance|(?:scheduled|down for|site|system|website|server) maintenance|maintenance (?:mode|in progress)|maintenance window)\b/i.test(heading)
           || /^\s*maintenance\s*$/i.test(heading)
           || /(?:we(?:'re| are)|(?:site|website) is) (?:currently )?(?:down for|undergoing|under) (?:scheduled )?maintenance/i.test(html);
-        resolve({status,redirect,maintenance,icon:findIcon(html,u)});
+        resolve({status,redirect,maintenance,icon:findIcon(html,u),...metadata(html)});
         response.destroy();
       }
       response.on('error',reject);
@@ -68,17 +81,18 @@ module.exports=async(req,res)=>{
   if(req.method!=='POST')return res.status(405).end();
   const unknown=()=>res.json({status:0,label:'Unverified'});
   try{
+    const start=performance.now();
     const signal=AbortSignal.timeout(10000);
     let u=new URL(req.body.url);
     for(let hop=0;hop<=4;hop++){
       if(!['https:','http:'].includes(u.protocol)||u.port||u.username||u.password||u.hostname.includes(':'))return unknown();
       const {address}=await lookup(u.hostname,{family:4});
       if(denied.check(address))return unknown();
-      const {status,redirect,maintenance,icon}=await probe(u,address,signal);
+      const {status,redirect,maintenance,icon,title,description}=await probe(u,address,signal);
       if(redirect){u=new URL(redirect,u);continue}
       const label=maintenance?'Maintenance':status>=200&&status<300?'Reachable':
         [401,403,429].includes(status)?'Restricted':status>=400?'Error':'Unverified';
-      return res.json({status,label,icon});
+      return res.json({status,label,icon,title,description,ms:Math.round(performance.now()-start)});
     }
     return unknown();
   }catch{return unknown()}

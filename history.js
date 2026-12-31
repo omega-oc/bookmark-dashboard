@@ -24,10 +24,10 @@ const monitorLog=(()=>{
       if(row){row.delete();row.continue()}
     };
   }
-  async function add(url,label,code,time){
+  async function add(url,label,code,time,ms){
     const db=await database,id=await siteId(url);
     const tx=db.transaction('checks','readwrite');
-    tx.objectStore('checks').add({id,label,code,time});
+    tx.objectStore('checks').add({id,label,code,time,ms});
     return new Promise((resolve,reject)=>{
       tx.oncomplete=resolve;
       tx.onabort=()=>reject(tx.error);

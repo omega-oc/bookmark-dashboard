@@ -2,7 +2,6 @@
 const orbit=(()=>{
   const canvas=document.getElementById('orbit');
   const ctx=canvas.getContext('2d');
-  const toggle=document.getElementById('motion');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const tau=2*Math.PI;
   const colors={Reachable:'#19c68d',Error:'#ff4c61',Checking:'#61acff',
@@ -80,13 +79,24 @@ const orbit=(()=>{
   }
   function sync(){
     cancelAnimationFrame(frame);
-    toggle.textContent=paused?'▶':'❚❚';
-    toggle.title=paused?'Play animation':'Pause animation';
-    toggle.setAttribute('aria-label',toggle.title);
     if(visible&&!document.hidden&&!paused&&ctx)frame=requestAnimationFrame(animate);
     draw();
   }
-  toggle.onclick=()=>{paused=!paused;sync()};
+  let startX,startAngle;
+  canvas.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    canvas.setPointerCapture(e.pointerId);
+    startX=e.clientX;
+    startAngle=angle;
+    paused=true;
+    sync();
+  };
+  canvas.onpointermove=e=>{
+    if(!canvas.hasPointerCapture(e.pointerId))return;
+    angle=startAngle+(e.clientX-startX)*tau/canvas.clientWidth;
+    draw();
+  };
+  canvas.onlostpointercapture=()=>{paused=reduced.matches;sync()};
   reduced.onchange=()=>{paused=reduced.matches;sync()};
   document.addEventListener('visibilitychange',sync);
   new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()}).observe(canvas);

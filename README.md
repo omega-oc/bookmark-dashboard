@@ -88,7 +88,30 @@ Click **Deploy**. Redeploy after changing environment variables. Never put secre
 - If an edit was deleted, download the earlier JSON from the private repository's file history and restore it through Settings. Keep occasional independent offline exports. Git history retains deleted URLs, so avoid saving links containing credentials or access tokens.
 - For sync errors, verify repository privacy, spelling, token expiration, Contents permission, default branch rules and the deployed environment variables. A changed password or session secret invalidates previous sessions.
 - Sessions use a signed, secure, HTTP-only cookie valid for 12 hours. This is a single shared password application. Configure rate limiting for POST /api/auth on your hosting platform before exposing it widely. Sign out on shared devices.
+## Out Book 2.0
+
+| Control | What it does |
+| --- | --- |
+| Quick find or Ctrl/Cmd + K | Search all tabs, URLs, tags, descriptions, notes and commands. Navigate with the arrow keys, Enter and Escape. |
+| Add website | Enter a URL to look up the title and description. The checker fetches the page after you stop typing. Review the suggestions, add comma-separated tags and confirm any duplicate. |
+| Recent and Most visited | Show up to 50 sites opened through this browser. Only hashed URL keys, counts and timestamps are stored locally. |
+| Right-click or the three-dot menu | Open, edit, move, copy, check history, duplicate or recycle a website. |
+| Notes & tasks | Add personal notes and checklist items. Use Save notes & tasks to sync them to GitHub. Closing without saving discards changes. |
+| Recycle bin | Recover deleted tabs, groups or sites for 30 days. Restore uses the original parent names when available, otherwise the current tab or first group. Expired entries disappear on load or while open and are removed from the JSON on the next save. Git history may retain earlier copies. |
+| Theme picker | Choose a preset, adjust the accent color and upload a local wallpaper. The browser resizes the image before storing it locally. |
+| Settings | Export browser bookmarks to HTML or import a trusted browser HTML export into a new tab. Nested folders become group paths. Duplicates and unsupported URLs are skipped. Use JSON for a full backup including tags, tasks and notes. |
+
+Drag the dotted handles on tabs and group names to reorder them, or focus the heading and press Alt with an arrow key. A confirmation appears after saving. The GitHub collection limit includes the recycle bin, notes and tasks.
+
+Open a card's status row for a 15-day chart. Each bar shows the share of successful checks, with gray for missing data. Response times measure the server-side check, including lookup, redirects and reading the page sample. These are observations while Out Book was running. A closed dashboard produces no measurements.
+
+### Install the app
+
+Deploy the complete repository over HTTPS. Use **Install app** when your browser offers it, or its install or Add to Home Screen menu. Icons, the manifest and the service worker ship with the Netlify build. The service worker caches only public interface files. Sign-in, bookmarks, editing and monitoring require connectivity. Device preferences and local histories persist after signing out.
+
 ## Organize bookmarks
+
+Use **New tab** to create a workspace with an empty General group. Use **New group** to add another section. Select a group heading to collapse or reopen it. Star a bookmark to mark it as a favorite across devices. The toolbar star filters the current tab, and the list button switches between tiles and compact rows in this browser.
 
 Drag the six-dot handle onto another tile to take its position, or drop into another group in the same tab. Use the arrow keys on a focused handle to reorder within a group. Changes sync to GitHub.
 
@@ -102,7 +125,7 @@ Notes sync with bookmarks and appear in JSON backups and Git history. Avoid stor
 
 ## Monitoring and appearance
 
-The animated globe shows the active tab. Each orbital marker represents a website and follows its latest status color. Select a count to filter the cards. The percentage describes the most recent checks, not historical uptime. Pause motion with the corner button. The globe respects reduced-motion preferences.
+The animated globe shows the active tab. Each orbital marker represents a website and follows its latest status color. Select a count to filter the cards. The percentage describes the most recent checks, not historical uptime. Drag the globe horizontally to spin it. The globe respects reduced-motion preferences.
 
 - Use the theme preview picker above the banner to switch between Dawn, Mint and Iris (light) or Midnight, Pine and Plum (dark). Each browser remembers its own choice.
 - Checks run on addition and at the configured interval while the page is open. Background tabs may throttle timers. Each open dashboard makes one function request per site per cycle.

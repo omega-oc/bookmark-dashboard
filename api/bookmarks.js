@@ -1,15 +1,8 @@
 const {authorize}=require('../lib/session');
+const validateExtras=require('../collection');
 function valid(data){
-  const named=x=>typeof x?.name==='string' && x.name.trim().length>0;
-  const list=x=>Array.isArray(x)&&x.length>0;
-  return Number.isInteger(data?.minutes)&&data.minutes>=1&&data.minutes<=1440&&
-    list(data.tabs)&&data.tabs.every(t=>named(t)&&list(t.groups)&&t.groups.every(g=>
-      named(g)&&Array.isArray(g.sites)&&g.sites.every(s=>{
-        if(!named(s)||typeof s.url!=='string'||!URL.canParse(s.url))return false;
-        if(s.notes!==undefined && typeof s.notes!=='string')return false;
-        const u=new URL(s.url);
-        return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password;
-      })));
+  if(!Number.isInteger(data?.minutes)||data.minutes<1||data.minutes>1440||!data.tabs?.length)return false;
+  try{validateExtras(data);return true}catch{return false}
 }
 module.exports=async(req,res)=>{
   if(!authorize(req,res))return;

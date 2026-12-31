@@ -60,7 +60,7 @@ test('GET checks distinguish maintenance, errors and blocked redirects',async t=
   const {EventEmitter}=require('node:events');
   const cookie=await login();
   const pages=[
-    [200,'<title>Welcome</title>','Reachable'],
+    [200,'<title>Welcome</title><meta name="description" content="A page">','Reachable'],
     [200,'<link href="assets/logo.png" rel="shortcut icon">','Reachable',null,'https://8.8.8.8/assets/logo.png'],
     [200,'<link rel=icon href="javascript:alert(1)">','Reachable'],
     [200,'<link rel="apple-touch-icon" href="/touch.png"><link rel="icon" href="https://cdn.example.org/favicon.svg">','Reachable',null,'https://cdn.example.org/favicon.svg'],
@@ -87,6 +87,25 @@ test('GET checks distinguish maintenance, errors and blocked redirects',async t=
     const r=await call(health,'POST',{url:'https://8.8.8.8/'},cookie);
     assert.equal(r.body.label,page[2]);
     assert.equal(r.body.icon,page[4]);
+    if(page===pages[0]){
+      assert.equal(r.body.title,'Welcome');
+      assert.equal(r.body.description,'A page');
+      assert.ok(Number.isFinite(r.body.ms));
+    }
     assert.equal(r.body.status,page[3]?0:page[0]);
   }
+});
+
+test('collection extensions validate live and deleted bookmarks',()=>{
+  const validate=require('../collection');
+  const site={name:'Example',url:'https://example.com/',tags:['Work'],description:'Reference'};
+  const group={name:'Daily',sites:[site]};
+  const data={tabs:[{name:'Work',groups:[group]}],memo:'note',tasks:[{text:'Task',done:false}],
+    bin:[{type:'group',item:structuredClone(group),time:Date.now(),index:0}]};
+  assert.doesNotThrow(()=>validate(data));
+  data.bin[0].item.sites[0].url='javascript:void(0)';
+  assert.throws(()=>validate(data));
+  data.bin=[];
+  site.tags=[{}];
+  assert.throws(()=>validate(data));
 });
