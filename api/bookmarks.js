@@ -20,7 +20,7 @@ module.exports=async(req,res)=>{
   const root='https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo);
   function github(path,options={}){
     return fetch(root+path,{...options,redirect:'error',signal:AbortSignal.timeout(9000),
-      headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','User-Agent':'Linkdeck','Content-Type':'application/json'}});
+      headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','User-Agent':'Out Book','Content-Type':'application/json'}});
   }
   try{
     const meta=await github('');
@@ -40,7 +40,7 @@ module.exports=async(req,res)=>{
     const bytes=Buffer.from(JSON.stringify(data,null,2)+'\n');
     if(bytes.length>950000)return fail(413,'Collection exceeds 950 KB.');
     const result=await github(path,{method:'PUT',body:JSON.stringify({
-      message:'Save Linkdeck collection',content:bytes.toString('base64'),sha:sha||undefined
+      message:'Save Out Book collection',content:bytes.toString('base64'),sha:sha||undefined
     })});
     if([409,422].includes(result.status))return fail(409,'Revision conflict or rejected change. Export your edits and reload before trying again.');
     if(!result.ok)throw Error();

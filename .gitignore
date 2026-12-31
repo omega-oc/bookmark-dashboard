@@ -5,4 +5,5 @@
 dist/
 node_modules/
 linkdeck*.json
+outbook*.json
 data/

@@ -14,7 +14,7 @@ button:hover,select:hover{background:#f1f0ed}
 .primary:hover{background:#424342}
 #settings,#check,#close{font-size:21px;padding:5px;width:39px;border-color:transparent;background:transparent}
 #settings:hover,#check:hover,#close:hover,.plain:hover{background:#ecebe8}
-.hero{margin:32px 0 18px;padding:34px 4%;border-radius:22px;background:#faeada url(hills.svg) center right/cover no-repeat}
+.hero{margin:32px 0 18px;padding:34px 4%;border-radius:22px;background:var(--tint)}
 small{font-weight:700;letter-spacing:2px;color:#975238;font-size:11px}
 h1{font-size:clamp(36px,5vw,50px);letter-spacing:-2.5px;margin:7px 0 17px}
 #stats{font-size:13px;flex-wrap:wrap;gap:14px}
@@ -83,11 +83,6 @@ button:hover,select:hover,#settings:hover,#check:hover,#close:hover,.plain:hover
 small,#theme{color:var(--accent)}
 header rect{fill:var(--accent)}
 header path{stroke:var(--panel)}
-.hero{isolation:isolate;position:relative;overflow:hidden;background:var(--tint)}
-.hero::before,.hero::after{content:"";position:absolute;inset:0;z-index:-1}
-.hero::before{background:url(hills.svg) right center/cover no-repeat;filter:hue-rotate(var(--hue))}
-.hero::after{background:linear-gradient(105deg,var(--tint) 35%,transparent 85%)}
-#stats{max-width:58%}
 #sync{flex:1;min-width:10rem;overflow-wrap:anywhere}
 #theme{font-size:14px}
 .Maintenance{background:#d99616}.Restricted{background:#a371e0}.Error{background:#ea5561}.Unverified{background:#929ba6}
@@ -103,8 +98,8 @@ form .row{flex-wrap:wrap}
 nav button{max-width:70vw;overflow:hidden;text-overflow:ellipsis;flex:none}
 h2{min-width:0}
 @media(max-width:700px){
-  #stats{max-width:100%}
-  .hero::after{background:linear-gradient(110deg,var(--tint) 44%,transparent 140%)}
+
+
   .tools button,.tools select,.plain,#settings,#check,#close,form button{min-height:44px}
   .search input,form input,form select{font-size:16px}
   dialog{padding:18px}
@@ -117,7 +112,7 @@ h2{min-width:0}
   .search{grid-column:1/-1;width:100%}
   .tools .spacer{display:none}
   .tools button,.tools select{padding:6px;font-size:13px}
-  header strong{font-size:0;gap:0}
+  header strong{font-size:14px;gap:4px}
   .status{font-size:11px;padding:8px}
   #stats{font-size:11px}
 }
@@ -138,3 +133,27 @@ h2{min-width:0}
 .swatches button::before{content:"";display:block;height:54px;border-radius:8px;margin-bottom:8px;background:radial-gradient(circle at 72% 35%,var(--accent) 0 8px,transparent 9px),linear-gradient(155deg,transparent 55%,var(--line) 56% 73%,var(--accent) 74%),var(--tint)}
 .swatches button:hover,.swatches button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:370px){#palette{padding:14px}.swatches{gap:7px}.swatches button{font-size:12px}.card a{gap:9px}}
+
+.hero{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:1.12fr 1fr;align-items:center;padding:0 2% 0 4%;background:linear-gradient(110deg,var(--panel),var(--tint) 68%,var(--panel))}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(var(--accent) .8px,transparent 1px) 0 0/16px 16px;opacity:.19;mask-image:linear-gradient(100deg,transparent 30%,black)}
+.collection{padding:30px 0;min-width:0}
+#orbit{width:100%;height:auto;display:block;max-width:480px;justify-self:center}
+#motion{position:absolute;right:12px;bottom:12px;padding:0;width:34px;height:34px;font-size:11px;border-radius:50%;color:var(--muted)}
+#stats{gap:7px}
+#stats button{display:inline-flex;align-items:center;gap:4px;color:var(--ink);padding:8px 11px;border-radius:20px;font-size:13px}
+#stats b{font-size:14px}
+#stats button[aria-pressed=true]{border-color:var(--accent)}
+#stats button:hover{background:var(--hover)}
+#stats .dot{margin-right:2px}
+.signal{display:flex;gap:9px;align-items:center;font-size:12px;font-weight:500;margin-top:17px;color:var(--muted);font-variant-numeric:tabular-nums}
+#pulse{width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 4px var(--hover)}
+.Checking{background:#478be8}
+@media(max-width:780px){
+  .hero{grid-template-columns:1fr;padding:0 14px;text-align:center}
+  .collection{padding:22px 0 0}
+  #stats,.signal{justify-content:center}
+  #orbit{max-width:330px}
+  #stats button{font-size:12px;padding:7px 9px}
+  .hero h1{margin-bottom:12px}
+  #motion{bottom:7px;right:7px}
+}

@@ -16,6 +16,7 @@ const labels=['Reachable','Maintenance','Restricted','Error','Unverified','Check
 const themes={dawn:'Dawn',mint:'Mint',iris:'Iris',night:'Midnight',pine:'Pine',plum:'Plum'};
 function applyTheme(id){
   document.documentElement.dataset.theme=id;
+  orbit.setTheme();
   $('theme').textContent=themes[id];
   document.querySelectorAll('.swatches button').forEach(btn=>{
     btn.setAttribute('aria-pressed',btn.dataset.theme===id);
@@ -199,11 +200,23 @@ function render(){
 }
 function update(){
   const sites=tab().groups.flatMap(g=>g.sites);
-  $('stats').innerHTML='<span>'+sites.length+' websites</span>'+labels.map(label=>{
-    const n=sites.filter(s=>state(s)===label).length;
-    return n?`<span>${dot(label)}${n} ${label.toLowerCase()}</span>`:'';
-  }).join('');
   const filter=$('filter').value;
+  const states=sites.map(state);
+  const counts=Object.fromEntries(labels.map(key=>[key,states.filter(v=>v===key).length]));
+  const total=sites.length;
+  const latest=sites.reduce((t,s)=>Math.max(t,results.get(s)?.checkedAt||0),0);
+  const stamp=new Date(latest).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  $('live').textContent=!total?'Add a website to start monitoring':
+    counts.Checking?'Checking '+counts.Checking+' of '+total+' websites':
+    Math.round(counts.Reachable/total*100)+'% reachable  |  Last check '+stamp;
+  $('pulse').className=!total?'':counts.Checking?'Checking':counts.Error?'Error':
+    counts.Reachable===total?'Reachable':'Maintenance';
+  $('stats').innerHTML=['',...labels].map(label=>{
+    const n=label?counts[label]:total;
+    const text=label?label.toLowerCase()+(label==='Error' && n!==1?'s':''):'website'+(n===1?'':'s');
+    return n||!label||filter===label ? `<button data-status="${label}" aria-pressed="${filter===label}">${label?dot(label):''}<b>${n}</b> ${text}</button>`:'';
+  }).join('');
+  orbit.setSites(states);
   document.querySelectorAll('.card').forEach(card=>{
     showIcon(card);
     const label=state(card.site);
@@ -229,11 +242,12 @@ async function check(site){
   monitorLog.add(url,label,code,Date.now()).catch(()=>{
     $('note').textContent='Check history unavailable. Check browser storage permissions.';
   });
-  results.set(site,{label,time:(code?'HTTP '+code+' · ':'')+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});
+  results.set(site,{label,checkedAt:Date.now(),time:(code?'HTTP '+code+' · ':'')+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});
   update();
 }
 function refresh(){
   const queue=all();
+  for(const site of queue)if(!results.get(site)?.pending)results.delete(site);
   async function worker(){
     while(queue.length)await check(queue.shift());
   }
@@ -244,6 +258,13 @@ function refresh(){
 }
 $('query').oninput=render;
 $('filter').onchange=update;
+$('stats').onclick=e=>{
+  const btn=e.target.closest('button');
+  if(!btn)return;
+  $('filter').value=btn.dataset.status===$('filter').value?'':btn.dataset.status;
+  update();
+  $('stats').querySelector('[aria-pressed=true]').focus({preventScroll:true});
+};
 $('check').onclick=refresh;
 document.onkeydown=e=>{
   if(data && e.key==='/' && !$('modal').open && !$('history').open && document.activeElement!==$('query')){
@@ -360,7 +381,7 @@ $('settings').onclick=()=>{
 function download(){
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
-  a.download='linkdeck.json';
+  a.download='outbook.json';
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }

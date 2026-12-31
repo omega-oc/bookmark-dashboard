@@ -1,4 +1,4 @@
-# Linkdeck
+# Out Book
 
 A personal bookmark dashboard with tabs, groups, search, JSON backups and periodic reachability checks. The frontend uses plain HTML, CSS and JavaScript. Three Node.js functions run on Netlify or Vercel. No database or npm dependencies are required.
 
@@ -15,7 +15,7 @@ Open the original dashboard in the browser and at the address where you saved yo
 | bookmark-dashboard | All application files from this folder including api/ and lib/ | Yes |
 | bookmark-dashboard-data | Private storage for data/bookmarks.json | No |
 
-Create the data repository as **private** and select **Add a README** so it has an initial commit and default branch. Leave the JSON file absent. Linkdeck creates it on the first save. The default branch must accept direct commits from the token owner. The API refuses public data repositories.
+Create the data repository as **private** and select **Add a README** so it has an initial commit and default branch. Leave the JSON file absent. Out Book creates it on the first save. The default branch must accept direct commits from the token owner. The API refuses public data repositories.
 
 Push this folder to the application repository with index.html at its root. For an empty application repository, run the following in this folder after replacing YOUR_USERNAME.
 
@@ -23,7 +23,7 @@ Push this folder to the application repository with index.html at its root. For 
 git init
 git add .
 git status
-git commit -m "Add Linkdeck dashboard"
+git commit -m "Add Out Book dashboard"
 git branch -M main
 git remote add origin https://github.com/YOUR_USERNAME/bookmark-dashboard.git
 git push -u origin main
@@ -101,6 +101,8 @@ Use **Add website** or the **•••** menu on a bookmark to add or edit multi
 Notes sync with bookmarks and appear in JSON backups and Git history. Avoid storing passwords or tokens here.
 
 ## Monitoring and appearance
+
+The animated globe shows the active tab. Each orbital marker represents a website and follows its latest status color. Select a count to filter the cards. The percentage describes the most recent checks, not historical uptime. Pause motion with the corner button. The globe respects reduced-motion preferences.
 
 - Use the theme preview picker above the banner to switch between Dawn, Mint and Iris (light) or Midnight, Pine and Plum (dark). Each browser remembers its own choice.
 - Checks run on addition and at the configured interval while the page is open. Background tabs may throttle timers. Each open dashboard makes one function request per site per cycle.

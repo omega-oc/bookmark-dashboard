@@ -32,7 +32,7 @@ function probe(u,address,signal){
     const client=u.protocol==='https:'?https:http;
     // Validate and pin each hop. Never forward dashboard headers or cookies.
     const request=client.request(u,{method:'GET',agent:false,family:4,signal,
-      headers:{Accept:'text/html,*/*;q=0.8','Accept-Encoding':'identity','User-Agent':'Linkdeck/1.0'},
+      headers:{Accept:'text/html,*/*;q=0.8','Accept-Encoding':'identity','User-Agent':'Outbook/1.0'},
       lookup:(_host,_options,done)=>done(null,address,4)
     },response=>{
       const status=response.statusCode;
