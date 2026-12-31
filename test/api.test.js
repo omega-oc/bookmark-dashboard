@@ -1,0 +1,52 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const auth=require('../api/auth');
+const bookmarks=require('../api/bookmarks');
+const health=require('../api/health');
+Object.assign(process.env,{DASHBOARD_PASSWORD:'test',SESSION_SECRET:'x'.repeat(32),
+ GITHUB_OWNER:'owner',GITHUB_DATA_REPO:'repo',GITHUB_TOKEN:'test'});
+async function call(handler,method,body,cookie){
+  const response={code:200,setHeader(k,v){this[k]=v},status(n){this.code=n;return this},json(v){this.body=v}};
+  await handler({method,body,headers:{'x-linkdeck':'1',cookie}},response);
+  return response;
+}
+async function login(){
+  const r=await call(auth,'POST',{password:'test'});
+  assert.match(r['Set-Cookie'],/HttpOnly/);
+  return r['Set-Cookie'].split(';')[0];
+}
+test('protected reads and logout',async()=>{
+  assert.equal((await call(bookmarks,'GET')).code,401);
+  assert.equal((await call(bookmarks,'GET',null,await login()+'bad')).code,401);
+  assert.match((await call(auth,'DELETE'))['Set-Cookie'],/Max-Age=0/);
+});
+test('reject local health checks',async()=>{
+  assert.equal((await call(health,'POST',{url:'http://127.0.0.1'},await login())).body.status,0);
+});
+test('private storage, creation, reading, updates and stale revisions',async t=>{
+  const cookie=await login();
+  let privateRepo=false,file;
+  t.mock.method(global,'fetch',async(url,options)=>{
+    if(url.endsWith('/repo'))return Response.json({private:privateRepo});
+    assert.ok(url.endsWith('/contents/data/bookmarks.json'));
+    if(options.method==='PUT'){
+      const change=JSON.parse(options.body);
+      if(change.sha!==file?.sha)return new Response(null,{status:409});
+      file={content:change.content,sha:(file?'b':'a').repeat(40)};
+      return Response.json({content:file});
+    }
+    return file?Response.json(file):new Response(null,{status:404});
+  });
+  const read=()=>call(bookmarks,'GET',null,cookie);
+  const write=(data,sha)=>call(bookmarks,'PUT',{data,sha},cookie);
+  assert.equal((await read()).code,503);
+  privateRepo=true;
+  assert.equal((await read()).body.sha,null);
+  assert.equal((await write({},null)).code,400);
+  const data={minutes:5,tabs:[{name:'Work',groups:[{name:'Daily',sites:[]}]}]};
+  const {sha}=(await write(data,null)).body;
+  assert.deepEqual((await read()).body.data,data);
+  data.minutes=10;
+  assert.equal((await write(data,sha)).code,200);
+  assert.equal((await write(data,sha)).code,409);
+});

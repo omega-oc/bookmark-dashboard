@@ -1,0 +1,60 @@
+/* Base styles */
+*{box-sizing:border-box}
+body{margin:0;background:#fafaf9;color:#222323;font:14px "Segoe UI",Arial,sans-serif}
+.wrap{width:min(1120px,92%);margin:auto}
+.row,strong,.search,.card a,#stats{display:flex;align-items:center;gap:10px}
+.spacer{flex:1}
+header{background:white;border-bottom:1px solid #e9e8e5}
+header .row{height:74px}
+strong{font-size:22px;letter-spacing:-1px}
+button,input,select,.search{background:white;border:1px solid #dfdfdc;border-radius:10px;padding:10px 14px;color:inherit;font:inherit;min-width:0}
+button,select{cursor:pointer;font-weight:500}
+button:hover,select:hover{background:#f1f0ed}
+.primary{background:#202121;color:white;border-color:#202121}
+.primary:hover{background:#424342}
+#settings,#check,#close{font-size:21px;padding:5px;width:39px;border-color:transparent;background:transparent}
+#settings:hover,#check:hover,#close:hover,.plain:hover{background:#ecebe8}
+.hero{margin:32px 0 18px;padding:34px 4%;border-radius:22px;background:#faeada url(hills.svg) center right/cover no-repeat}
+small{font-weight:700;letter-spacing:2px;color:#975238;font-size:11px}
+h1{font-size:clamp(36px,5vw,50px);letter-spacing:-2.5px;margin:7px 0 17px}
+#stats{font-size:13px;flex-wrap:wrap;gap:14px}
+.dot{display:inline-block;height:8px;width:8px;background:#acaaa5;border-radius:50%;margin-right:5px}
+.Reachable{background:#17aa79}.Unverified{background:#ed9130}
+nav{overflow:auto;border-bottom:1px solid #dededa}
+nav button,.plain{white-space:nowrap;background:none;border:none;color:#737473}
+nav button{padding:14px 7px;border-radius:0;border-bottom:2px solid transparent}
+.active{color:#222;border-color:#fc643f;font-weight:600}
+.tools{margin:26px 0;flex-wrap:wrap}
+.search{padding:0 10px;color:#858584;width:min(350px,100%)}
+.search input{border:0;flex:1;color:#222;padding-left:0}
+kbd{border:1px solid #eee;padding:1px 6px;border-radius:4px}
+h2{font-size:18px;letter-spacing:-.5px;overflow-wrap:anywhere;margin:0}
+.count{font-size:12px;background:#eeedea;border-radius:7px;padding:3px 7px;color:#777}
+.plain{padding:6px 9px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:12px 0 30px}
+.card{background:white;border:1px solid #e6e5e1;border-radius:16px;box-shadow:0 2px 4px #30251505;position:relative;transition:.18s}
+.card:hover{transform:translateY(-2px);box-shadow:0 6px 14px #3025150d;border-color:#cbc8c2}
+.card a{padding:21px 43px 21px 19px;text-decoration:none;color:inherit;gap:14px}
+.card button{position:absolute;right:9px;top:11px}
+.logo{width:46px;height:46px;border:1px solid #efefed;border-radius:13px;display:grid;place-items:center;flex:none;font-size:21px;font-weight:bold;background:#fafaf9}
+.logo img{width:26px;height:26px;object-fit:contain}
+.info{min-width:0}
+b,.host{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+b{font-size:16px;letter-spacing:-.3px}
+.host,footer,p{color:#797a79;font-size:13px;line-height:1.6}
+.host{margin-top:3px}
+.status{border-top:1px solid #f0efed;padding:12px 19px;color:#686967;font-size:12px}
+footer{text-align:center;margin:36px 0}
+dialog{width:min(420px,94%);padding:26px;border:none;border-radius:18px;color:inherit}
+dialog::backdrop{background:#16141160;backdrop-filter:blur(4px)}
+form label{display:grid;gap:7px;margin:16px 0;font-weight:500}
+#error,#remove{color:#bd4026}
+[hidden]{display:none!important}
+@media(max-width:870px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.search{width:100%}.hero{background-position:30% center}}
+@media(max-width:590px){.grid{grid-template-columns:1fr}.hero{background-position:23% center;padding:24px 5%}#stats{gap:8px;font-size:12px}.tools{gap:4px}button,select{padding:10px}strong{font-size:19px}.row{column-gap:5px}.hero{margin-top:18px}}
+.locked header,.locked main,body:not(.locked) #login{display:none}
+#login{max-width:390px;margin:15vh auto;padding:32px;background:white;border:1px solid #e6e5e1;border-radius:18px}
+#login .primary{width:100%}
+#syncBar{margin-top:14px;font-size:13px;color:#656660;flex-wrap:wrap}
+#syncBar+.hero{margin-top:12px}
+@media(max-width:480px){header .row{flex-wrap:wrap;height:auto;padding:12px 0}header strong{font-size:16px}#logout,#add{font-size:12px;padding:8px}}

@@ -1,0 +1,278 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const escapeHTML = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+function address(raw) {
+  const s = raw.trim();
+  const url = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s);
+  if (!s || url.username || url.password || !/^https?:$/.test(url.protocol) || /^(?!https?:)[a-z]+:/i.test(s) && !/^[^:]+:\d+/.test(s)) throw Error('Enter an HTTP or HTTPS address.');
+  return url.href;
+}
+let data, sha, busy=false, dirty=false;
+let current = 0, timer;
+const results = new WeakMap();
+const tab = () => data.tabs[current];
+const all = () => data.tabs.flatMap(t=>t.groups.flatMap(g=>g.sites));
+const state = site => results.get(site)?.label || 'Checking';
+const dot = label => '<i class="dot '+label+'"></i>';
+function selectTab(i){
+  current=i;
+  $('query').value=$('filter').value='';
+  render();
+}
+function render(){
+  $('tabs').innerHTML=data.tabs.map((t,i)=>`<button data-tab="${i}" class="${current===i?'active':''}">${escapeHTML(t.name)}</button>`).join('')+
+    '<button id="editTab" aria-label="Edit current tab">•••</button><button id="newTab">＋ New tab</button>';
+  const q=$('query').value.trim().toLowerCase();
+  $('groups').replaceChildren();
+  tab().groups.forEach((g,i)=>{
+    const section=document.createElement('section');
+    section.innerHTML=`<div class="row"><h2>${escapeHTML(g.name)}</h2><span class="count">${g.sites.length}</span><div class="spacer"></div><button class="plain" data-group="${i}" aria-label="Edit group">•••</button><button class="plain" data-add="${i}" aria-label="Add website to group">＋</button></div><div class="grid"></div>`;
+    const grid=section.lastChild;
+    g.sites.forEach((site,j)=>{
+      if (![site.name,site.url,g.name].some(v=>v.toLowerCase().includes(q))) return;
+      const card=document.createElement('article');
+      card.className='card';
+      const url=new URL(site.url);
+      card.innerHTML=`<a target="_blank" rel="noopener noreferrer"><span class="logo"><img alt=""></span><span class="info"><b>${escapeHTML(site.name)}</b><span class="host">${escapeHTML(url.host)}</span></span></a><button class="plain" aria-label="Edit website">•••</button><div class="row status"></div>`;
+      const link=card.querySelector('a');
+      link.href=link.title=site.url;
+      const img=card.querySelector('img');
+      img.onerror=()=>img.parentElement.textContent=site.name[0].toUpperCase();
+      img.src=url.origin+'/favicon.ico';
+      card.querySelector('button').onclick=()=>editSite(i,j);
+      card.site=site;
+      grid.append(card);
+    });
+    if(!g.sites.length && !q)grid.innerHTML='<button data-add="'+i+'">＋ Add first website</button>';
+    $('groups').append(section);
+  });
+  update();
+}
+function update(){
+  const sites=tab().groups.flatMap(g=>g.sites);
+  $('stats').innerHTML='<span>'+sites.length+' websites</span>'+['Reachable','Unverified','Checking'].map(label=>{
+    const n=sites.filter(s=>state(s)===label).length;
+    return n?`<span>${dot(label)}${n} ${label.toLowerCase()}</span>`:'';
+  }).join('');
+  const filter=$('filter').value;
+  document.querySelectorAll('.card').forEach(card=>{
+    const label=state(card.site);
+    card.hidden=!!filter && filter!==label;
+    card.lastChild.innerHTML=dot(label)+label+'<div class="spacer"></div>'+(results.get(card.site)?.time || '…');
+  });
+  document.querySelectorAll('#groups section').forEach(el=>el.hidden=!el.querySelector('.grid > :not([hidden])') || (!!filter && !el.querySelector('.card:not([hidden])')));
+  $('note').textContent=(!$('groups').querySelector('section:not([hidden])')?'No matching websites. ':'')+'Checks every '+data.minutes+' min while open · Private GitHub storage';
+}
+async function check(site){
+  if(results.get(site)?.pending)return;
+  const url=site.url;
+  results.set(site,{pending:true,label:'Checking'});
+  let label='Unverified', code=0;
+  try {
+    code=(await api('health','POST',{url})).status;
+    if(code>=200 && code<400)label='Reachable';
+  } catch(err) {
+    if(err.status===401 && !dirty && !$('modal').open)location.reload();
+  }
+  results.set(site,{label,time:(code?'HTTP '+code+' · ':'')+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});
+  update();
+}
+function refresh(){
+  const queue=all();
+  async function worker(){
+    while(queue.length)await check(queue.shift());
+  }
+  for(let i=0;i<4;i++)worker();
+  update();
+  clearInterval(timer);
+  timer=setInterval(refresh,data.minutes*60000);
+}
+$('query').oninput=render;
+$('filter').onchange=update;
+$('check').onclick=refresh;
+document.onkeydown=e=>{
+  if(data && e.key==='/' && !$('modal').open && document.activeElement!==$('query')){
+    e.preventDefault(); $('query').focus();
+  }
+};
+$('tabs').onclick=e=>{
+  if(e.target.dataset.tab!=null)selectTab(+e.target.dataset.tab);
+  if(e.target.id==='editTab')editCollection(true,current);
+  if(e.target.id==='newTab')editCollection(true);
+};
+$('groups').onclick=e=>{
+  const d=e.target.dataset;
+  if(d.group!=null)editCollection(false,+d.group);
+  if(d.add!=null)editSite(+d.add);
+};
+$('group').onclick=()=>editCollection(false);
+$('add').onclick=()=>editSite(0);
+$('close').onclick=()=>$('modal').close();
+function dialog(title,html,submit,remove){
+  $('heading').textContent=title;
+  $('error').textContent='';
+  $('fields').innerHTML=html;
+  $('remove').hidden=!remove;
+  $('remove').onclick=()=>{
+    if(confirm('Delete this item and everything inside it?')){
+      remove(); finish();
+    }
+  };
+  function finish(){
+    $('modal').close();
+    $('query').value=$('filter').value='';
+    save();
+  }
+  $('form').onsubmit=e=>{
+    e.preventDefault();
+    try {submit();finish()}catch(err){$('error').textContent=err.message}
+  };
+  $('modal').showModal();
+  $('fields').querySelector('input,select').focus();
+}
+const nameField = item => `<label>Name<input id="name" maxlength="100" required value="${escapeHTML(item?.name||'')}"></label>`;
+function readName(){
+  const v=$('name').value.trim();
+  if(!v)throw Error('Enter a name.');
+  return v;
+}
+function editCollection(isTab,index){
+  const list=isTab?data.tabs:tab().groups;
+  const item=list[index];
+  dialog((item?'Edit ':'New ')+(isTab?'tab':'group'),nameField(item),()=>{
+    const name=readName();
+    if(item)item.name=name;
+    else if(isTab)current=list.push({name,groups:[sample('General',[])]})-1;
+    else list.push(sample(name,[]));
+  },item && list.length>1 && (()=>{
+    list.splice(index,1);
+    if(isTab)current=Math.min(current,list.length-1);
+  }));
+}
+function editSite(i,j){
+  const groups=tab().groups, list=groups[i].sites, site=list[j];
+  dialog(site?'Edit website':'Add website',nameField(site)+
+    `<label>Website URL<input required id="url" placeholder="example.com" value="${escapeHTML(site?.url||'')}"></label>
+    <label>Group<select id="dest">${groups.map((g,k)=>`<option value="${k}" ${i===k?'selected':''}>${escapeHTML(g.name)}</option>`).join('')}</select></label>`,()=>{
+    const next={name:readName(),url:address($('url').value)};
+    const dest=groups[$('dest').value].sites;
+    if(site && dest===list)list[j]=next;
+    else {
+      if(site)list.splice(j,1);
+      dest.push(next);
+    }
+    check(next);
+  },site && (()=>list.splice(j,1)));
+}
+function validate(obj){
+  if(!Number.isInteger(obj.minutes)||obj.minutes<1||obj.minutes>1440)throw Error('Invalid interval.');
+  function items(list,empty=false){
+    if(!Array.isArray(list)||(!empty&&!list.length)||list.some(v=>typeof v.name!=='string'||!v.name.trim()))throw Error('Invalid backup.');
+    return list;
+  }
+  for(const t of items(obj.tabs))for(const g of items(t.groups))for(const s of items(g.sites,true))s.url=address(s.url);
+  return obj;
+}
+$('settings').onclick=()=>{
+  dialog('Settings',`<label>Check interval in minutes<input type="number" id="minutes" required min="1" max="1440" value="${data.minutes}"></label>
+    <p>Reachable means the server received HTTP 2xx or 3xx. Other responses, blocked checks and timeouts are unverified.</p>
+    <button type="button" id="export">Export backup</button>
+    <label>Restore a trusted backup<input type="file" id="import" accept=".json"></label>`,()=>{
+      data.minutes=Number($('minutes').value);
+      refresh();
+    });
+  $('export').onclick=download;
+  $('import').onchange=async e=>{
+    const file=e.target.files[0];
+    if(!file)return;
+    try{
+      const restored=validate(JSON.parse(await file.text()));
+      if(confirm('Replace all tabs and start checking the imported websites?')){
+        data=restored;
+        $('modal').close();
+        selectTab(0);
+        save();
+        refresh();
+      }
+    }catch{$('error').textContent='Could not restore this backup.'}
+  };
+};
+function download(){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  a.download='linkdeck.json';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+async function api(route,method='GET',body){
+  const response=await fetch('/api/'+route,{method,cache:'no-store',
+    headers:{'X-Linkdeck':'1',...(body?{'Content-Type':'application/json'}:{})},
+    body:JSON.stringify(body),signal:AbortSignal.timeout(22000)});
+  const result=await response.json();
+  if(!response.ok)throw Object.assign(new Error(result.error||'Request failed'),{status:response.status});
+  return result;
+}
+function lockEditing(locked){
+  for(const id of ['add','settings','tabs','groups','logout'])$(id).inert=locked;
+  $('group').disabled=locked;
+}
+async function save(){
+  dirty=busy=true;
+  render();
+  lockEditing(true);
+  $('sync').textContent='Saving to GitHub...';
+  try{
+    sha=(await api('bookmarks','PUT',{data,sha})).sha;
+    dirty=false;
+    $('sync').textContent='Saved to GitHub';
+    lockEditing(false);
+  }catch(err){
+    $('sync').textContent='Unsaved. '+err.message+' Export before reloading.';
+    $('backup').hidden=$('reload').hidden=false;
+  }finally{busy=false}
+}
+async function loadCollection(){
+  if(busy||dirty||$('modal').open)return;
+  busy=true;
+  lockEditing(true);
+  const notice=data?$('sync'):$('message');
+  notice.textContent='Connecting...';
+  try{
+    const remote=await api('bookmarks');
+    if(!data||remote.sha!==sha){
+      const next=remote.data?validate(remote.data):{minutes:5,tabs:[{name:'Workspace',groups:[{name:'General',sites:[]}]}]};
+      data=next;
+      sha=remote.sha;
+      selectTab(Math.min(current,data.tabs.length-1));
+      refresh();
+    }
+    document.body.classList.remove('locked');
+    $('sync').textContent=sha?'Synced with GitHub':'Your first edit will create the collection on GitHub.';
+  }catch(err){
+    if(err.status===401 && data)location.reload();
+    notice.textContent=err.status===401?'':err.message;
+  }finally{
+    busy=false;
+    lockEditing(false);
+  }
+}
+$('login').onsubmit=async e=>{
+  e.preventDefault();
+  if(busy)return;
+  try{
+    await api('auth','POST',{password:$('password').value});
+    $('password').value='';
+    await loadCollection();
+  }catch(err){$('message').textContent=err.message}
+};
+$('logout').onclick=async()=>{
+  try{await api('auth','DELETE');location.reload()}
+  catch(err){$('sync').textContent=err.message}
+};
+$('backup').onclick=download;
+$('reload').onclick=()=>location.reload();
+window.addEventListener('beforeunload',e=>{
+  if(dirty){e.preventDefault();e.returnValue=true}
+});
+window.addEventListener('focus',()=>{if(data)loadCollection()});
+loadCollection();
