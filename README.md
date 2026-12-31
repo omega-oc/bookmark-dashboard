@@ -1,6 +1,6 @@
 # Linkdeck
 
-A personal bookmark dashboard with tabs, groups, search, JSON backups and periodic reachability checks. The frontend uses plain HTML, CSS and JavaScript. Three Node.js functions run on Vercel. No database or npm dependencies are required.
+A personal bookmark dashboard with tabs, groups, search, JSON backups and periodic reachability checks. The frontend uses plain HTML, CSS and JavaScript. Three Node.js functions run on Netlify or Vercel. No database or npm dependencies are required.
 
 ## Before switching from the old version
 
@@ -10,7 +10,7 @@ Open the original dashboard in the browser and at the address where you saved yo
 
 ### 1. Create two repositories
 
-| Repository | Contents | Connect to Vercel |
+| Repository | Contents | Connect to hosting provider |
 | --- | --- | --- |
 | bookmark-dashboard | All application files from this folder including api/ and lib/ | Yes |
 | bookmark-dashboard-data | Private storage for data/bookmarks.json | No |
@@ -37,9 +37,23 @@ Open [GitHub fine-grained tokens](https://github.com/settings/personal-access-to
 
 Set a renewal reminder before token expiration. Expiration stops synchronization but leaves the file and its history in GitHub.
 
-### 3. Configure Vercel
+### 3. Choose Netlify or Vercel
+
+#### Netlify
+
+1. Connect the application repository to your Netlify project. For an existing site, verify the production branch includes netlify.toml, netlify/functions/, scripts/, lib/ and api/. Use the repository root as the base directory.
+2. The committed netlify.toml runs **node scripts/build-netlify.mjs**, publishes **dist**, and bundles **netlify/functions**. The generated dist directory only contains the frontend. Uploading dist alone will leave the API unavailable.
+3. In **Project configuration ? Environment variables**, enter the five variables listed below. Include the production context and Functions scope (or all scopes). Reuse your private data repository to retain existing bookmarks.
+4. Trigger a new production deploy. Confirm the deploy lists auth, bookmarks and health as functions. The wrappers map directly to /api/auth, /api/bookmarks and /api/health using custom paths. No redirects are required.
+5. If login still returns 404, check the deployed commit, base directory and function list. In the browser Network panel, a signed-out dashboard should receive HTTP 401 from GET /api/bookmarks. A 503 from POST /api/auth indicates missing or invalid environment configuration. A 200 on login should set a session cookie.
+
+Netlify and Vercel share the same handlers. Each domain has its own session, local theme preference and check history. See [Netlify function routing](https://docs.netlify.com/build/functions/get-started/) and [function environment variables](https://docs.netlify.com/build/functions/environment-variables/).
+
+#### Vercel
 
 Open [New Project](https://vercel.com/new), import the application repository and choose **Other** for the framework. Use the repository root. Leave the build and install commands unset and keep the default output directory. Vercel serves the static files and runs the handlers under api/.
+
+#### Environment variables for either platform
 
 Add these environment variables to **Production** before deploying. Use a separate data repository and credentials for previews if needed. Keep production secrets away from untrusted preview code.
 
@@ -73,7 +87,7 @@ Click **Deploy**. Redeploy after changing environment variables. Never put secre
 - If saving fails, keep the tab open and choose **Export edits** before reloading. Reload the current version and reapply the missing changes. Import only if you intend to replace everything. The collection size limit is 950,000 bytes including formatting.
 - If an edit was deleted, download the earlier JSON from the private repository's file history and restore it through Settings. Keep occasional independent offline exports. Git history retains deleted URLs, so avoid saving links containing credentials or access tokens.
 - For sync errors, verify repository privacy, spelling, token expiration, Contents permission, default branch rules and the deployed environment variables. A changed password or session secret invalidates previous sessions.
-- Sessions use a signed, secure, HTTP-only cookie valid for 12 hours. This is a single shared password application. Configure rate limiting for POST /api/auth in Vercel Firewall before exposing it widely. Sign out on shared devices.
+- Sessions use a signed, secure, HTTP-only cookie valid for 12 hours. This is a single shared password application. Configure rate limiting for POST /api/auth on your hosting platform before exposing it widely. Sign out on shared devices.
 ## Bookmark notes
 
 Use **Add website** or the **•••** menu on a bookmark to add or edit multiline notes. Clear the field and save to remove them. Expand **Notes** on the card to read them. Searching for text in a note automatically expands the matching note.
@@ -97,8 +111,8 @@ Notes sync with bookmarks and appear in JSON backups and Git history. Avoid stor
 
 ## Local development and tests
 
-Use a current Node.js release such as Node 24. Copy .env.example to .env.local and supply development values. Run `npx vercel dev` from the project root and open the localhost URL it prints. Opening index.html directly cannot run the API.
+Use a current Node.js release such as Node 24. Copy .env.example to .env.local and supply development values. Run `npx netlify-cli dev` for Netlify or `npx vercel dev` from the project root and open the localhost URL it prints. Opening index.html directly cannot run the API.
 
-Run `node --test test/api.test.js` for offline API tests with simulated GitHub responses. No real credentials are needed.
+Run `node --test test/api.test.js test/netlify.test.mjs` for offline API tests with simulated GitHub responses. No real credentials are needed.
 
 See the [GitHub Contents API](https://docs.github.com/en/rest/repos/contents), [Vercel Node.js runtime](https://vercel.com/docs/functions/runtimes/node-js) and [Vercel environment variables](https://vercel.com/docs/environment-variables).
