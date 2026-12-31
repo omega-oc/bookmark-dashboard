@@ -13,13 +13,47 @@ const results = new WeakMap();
 const tab = () => data.tabs[current];
 const all = () => data.tabs.flatMap(t=>t.groups.flatMap(g=>g.sites));
 const labels=['Reachable','Maintenance','Restricted','Error','Unverified','Checking'];
-try{$('theme').value=localStorage.getItem('linkdeck-theme')||
-  (matchMedia('(prefers-color-scheme: dark)').matches?'night':'dawn')}catch{}
-$('theme').onchange=()=>{
-  document.documentElement.dataset.theme=$('theme').value;
-  try{localStorage.setItem('linkdeck-theme',$('theme').value)}catch{}
-};
-$('theme').onchange();
+const themes={dawn:'Dawn',mint:'Mint',iris:'Iris',night:'Midnight',pine:'Pine',plum:'Plum'};
+function applyTheme(id){
+  document.documentElement.dataset.theme=id;
+  $('theme').textContent=themes[id];
+  document.querySelectorAll('.swatches button').forEach(btn=>{
+    btn.setAttribute('aria-pressed',btn.dataset.theme===id);
+  });
+}
+Object.entries(themes).forEach(([id,name],i)=>{
+  const btn=document.createElement('button');
+  btn.dataset.theme=id;
+  btn.textContent=name;
+  btn.onclick=()=>{
+    applyTheme(id);
+    try{localStorage.setItem('linkdeck-theme',id)}catch{}
+    $('palette').close();
+  };
+  $(i<3?'lightChoices':'darkChoices').append(btn);
+});
+let preferred;
+try{preferred=localStorage.getItem('linkdeck-theme')}catch{}
+applyTheme(Object.hasOwn(themes,preferred)?preferred:matchMedia('(prefers-color-scheme: dark)').matches?'night':'dawn');
+$('theme').onclick=()=>$('palette').showModal();
+$('closePalette').onclick=()=>$('palette').close();
+const icons=new WeakMap();
+function showIcon(card){
+  const logo=card.querySelector('.logo');
+  const url=new URL(card.site.url);
+  const source=icons.get(card.site)||url.origin+'/favicon.ico';
+  if(logo.dataset.source===source)return;
+  logo.dataset.source=source;
+  const image=new Image();
+  image.alt='';
+  image.referrerPolicy='no-referrer';
+  image.onerror=()=>{
+    if(image.src!==url.origin+'/favicon.ico')image.src=url.origin+'/favicon.ico';
+    else logo.textContent=Array.from(card.site.name)[0].toUpperCase();
+  };
+  logo.replaceChildren(image);
+  image.src=source;
+}
 $('dismiss').onclick=()=>$('history').close();
 async function showHistory(site){
   $('historyTitle').textContent=site.name;
@@ -55,6 +89,74 @@ function selectTab(i){
   $('query').value=$('filter').value='';
   render();
 }
+let dragging=false;
+function moveCard(card,grid,index){
+  const from=card.parentElement.group.sites;
+  const to=grid.group.sites;
+  const start=from.indexOf(card.site);
+  if(start<0 || busy || dirty || (from===to && start===index))return;
+  from.splice(start,1);
+  to.splice(index,0,card.site);
+  save();
+}
+function attachGrip(card){
+  const grip=document.createElement('button');
+  grip.className='grip';
+  grip.title='Drag to reorder or use arrow keys';
+  grip.setAttribute('aria-label','Move '+card.site.name+' with arrow keys or drag');
+  card.prepend(grip);
+  grip.onkeydown=e=>{
+    const step={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];
+    if(!step)return;
+    e.preventDefault();
+    const grid=card.parentElement;
+    const cards=[...grid.querySelectorAll('.card:not([hidden])')];
+    const next=cards[cards.indexOf(card)+step];
+    if(next)moveCard(card,grid,grid.group.sites.indexOf(next.site));
+  };
+  grip.onpointerdown=e=>{
+    if(e.button!==0 || busy || dirty || dragging)return;
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    dragging=true;
+    card.classList.add('moving');
+    const ghost=document.createElement('div');
+    ghost.className='dragLabel';
+    ghost.textContent=card.site.name;
+    document.body.append(ghost);
+    let target,frame,x=e.clientX,y=e.clientY;
+    function track(){
+      ghost.style.left=Math.max(4,Math.min(x-20,innerWidth-ghost.offsetWidth-4))+'px';
+      ghost.style.top=(y-45)+'px';
+      if(y<50 || y>innerHeight-50)window.scrollBy(0,y<50?-9:9);
+      const hit=document.elementFromPoint(x,y);
+      target?.classList.remove('dropHere');
+      target=hit?.closest('.card')||hit?.closest('.grid');
+      if(target && target!==card)target.classList.add('dropHere');
+      frame=requestAnimationFrame(track);
+    }
+    function finish(event){
+      dragging=false;
+      cancelAnimationFrame(frame);
+      ghost.remove();
+      card.classList.remove('moving');
+      target?.classList.remove('dropHere');
+      grip.onpointermove=grip.onpointerup=grip.onlostpointercapture=null;
+      document.removeEventListener('keydown',cancel);
+      if(event.type!=='pointerup')return;
+      const hit=document.elementFromPoint(event.clientX,event.clientY);
+      const grid=hit?.closest('.grid');
+      const dest=hit?.closest('.card');
+      if(!grid || !card.isConnected)return;
+      moveCard(card,grid,dest?grid.group.sites.indexOf(dest.site):grid.group.sites.length);
+    }
+    function cancel(event){if(event.key==='Escape')finish(event)}
+    document.addEventListener('keydown',cancel);
+    grip.onpointermove=event=>{x=event.clientX;y=event.clientY};
+    grip.onpointerup=grip.onlostpointercapture=finish;
+    track();
+  };
+}
 function render(){
   $('tabs').innerHTML=data.tabs.map((t,i)=>`<button data-tab="${i}" class="${current===i?'active':''}">${escapeHTML(t.name)}</button>`).join('')+
     '<button id="editTab" aria-label="Edit current tab">•••</button><button id="newTab">＋ New tab</button>';
@@ -64,6 +166,7 @@ function render(){
     const section=document.createElement('section');
     section.innerHTML=`<div class="row"><h2>${escapeHTML(g.name)}</h2><span class="count">${g.sites.length}</span><div class="spacer"></div><button class="plain" data-group="${i}" aria-label="Edit group">•••</button><button class="plain" data-add="${i}" aria-label="Add website to group">＋</button></div><div class="grid"></div>`;
     const grid=section.lastChild;
+    grid.group=g;
     g.sites.forEach((site,j)=>{
       if (![site.name,site.url,g.name,site.notes||''].some(v=>v.toLowerCase().includes(q))) return;
       const card=document.createElement('article');
@@ -72,9 +175,6 @@ function render(){
       card.innerHTML=`<a target="_blank" rel="noopener noreferrer"><span class="logo"><img alt=""></span><span class="info"><b>${escapeHTML(site.name)}</b><span class="host">${escapeHTML(url.host)}</span></span></a><button class="plain" aria-label="Edit website">•••</button><button class="row status" title="View check history"></button>`;
       const link=card.querySelector('a');
       link.href=link.title=site.url;
-      const img=card.querySelector('img');
-      img.onerror=()=>img.parentElement.textContent=site.name[0].toUpperCase();
-      img.src=url.origin+'/favicon.ico';
       card.querySelector('button').onclick=()=>editSite(i,j);
       if(site.notes){
         const notes=document.createElement('details');
@@ -83,11 +183,13 @@ function render(){
         const body=document.createElement('p');
         body.textContent=site.notes;
         notes.append(summary,body);
-        notes.open=!!q && site.notes.toLowerCase().includes(q);
+        notes.name='bookmark-notes';
+        if(q && site.notes.toLowerCase().includes(q) && !$('groups').querySelector('details[open]') && !grid.querySelector('details[open]'))notes.open=true;
         card.lastChild.before(notes);
       }
       card.lastChild.onclick=()=>showHistory(site);
       card.site=site;
+      attachGrip(card);
       grid.append(card);
     });
     if(!g.sites.length && !q)grid.innerHTML='<button data-add="'+i+'">＋ Add first website</button>';
@@ -103,6 +205,7 @@ function update(){
   }).join('');
   const filter=$('filter').value;
   document.querySelectorAll('.card').forEach(card=>{
+    showIcon(card);
     const label=state(card.site);
     card.hidden=!!filter && filter!==label;
     card.lastChild.innerHTML=dot(label)+label+'<div class="spacer"></div>'+(results.get(card.site)?.time || '…');
@@ -117,6 +220,7 @@ async function check(site){
   let label='Unverified', code=0;
   try {
     const result=await api('health','POST',{url});
+    if(result.icon)icons.set(site,result.icon);
     code=Number(result.status)||0;
     if(labels.includes(result.label))label=result.label;
   } catch(err) {
@@ -288,7 +392,7 @@ async function save(){
   }finally{busy=false}
 }
 async function loadCollection(){
-  if(busy||dirty||$('modal').open)return;
+  if(busy||dirty||dragging||$('modal').open)return;
   busy=true;
   lockEditing(true);
   const notice=data?$('sync'):$('message');

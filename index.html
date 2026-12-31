@@ -15,9 +15,12 @@
 <header><div class="wrap row"><strong><svg width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="10" fill="#ff633e"/><path d="M7 12l9-5 9 5-9 5zM7 17l9 5 9-5M7 22l9 5 9-5" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg>Linkdeck</strong>
 <div class="spacer"></div><button class="plain" id="logout">Sign out</button><button id="settings" title="Settings and backups" aria-label="Settings">⚙</button><button class="primary" id="add">＋ Add website</button></div></header>
 <main class="wrap">
-<div class="row" id="syncBar"><span id="sync" role="status"></span><select id="theme" aria-label="Color theme">
-<optgroup label="Light"><option value="dawn">Dawn</option><option value="mint">Mint</option><option value="iris">Iris</option></optgroup>
-<optgroup label="Dark"><option value="night">Midnight</option><option value="pine">Pine</option><option value="plum">Plum</option></optgroup></select><button hidden id="backup">Export edits</button><button hidden id="reload">Reload</button></div>
+<div class="row" id="syncBar"><span id="sync" role="status"></span><button id="theme" aria-haspopup="dialog" aria-label="Change theme"></button>
+<dialog id="palette" aria-labelledby="paletteTitle">
+<div class="row"><h2 id="paletteTitle">Choose a theme</h2><div class="spacer"></div><button id="closePalette" aria-label="Close">&times;</button></div>
+<h3>Light</h3><div class="swatches" id="lightChoices"></div>
+<h3>Dark</h3><div class="swatches" id="darkChoices"></div>
+</dialog><button hidden id="backup">Export edits</button><button hidden id="reload">Reload</button></div>
 <section class="hero"><small>MY COLLECTION</small><h1>Bookmarks</h1><div id="stats"></div></section>
 <nav class="row" id="tabs"></nav>
 <div class="row tools">

@@ -88,15 +88,21 @@ Click **Deploy**. Redeploy after changing environment variables. Never put secre
 - If an edit was deleted, download the earlier JSON from the private repository's file history and restore it through Settings. Keep occasional independent offline exports. Git history retains deleted URLs, so avoid saving links containing credentials or access tokens.
 - For sync errors, verify repository privacy, spelling, token expiration, Contents permission, default branch rules and the deployed environment variables. A changed password or session secret invalidates previous sessions.
 - Sessions use a signed, secure, HTTP-only cookie valid for 12 hours. This is a single shared password application. Configure rate limiting for POST /api/auth on your hosting platform before exposing it widely. Sign out on shared devices.
+## Organize bookmarks
+
+Drag the six-dot handle onto another tile to take its position, or drop into another group in the same tab. Use the arrow keys on a focused handle to reorder within a group. Changes sync to GitHub.
+
+The checker looks for favicon links in the page header. The card falls back to /favicon.ico and then the bookmark initial.
+
 ## Bookmark notes
 
-Use **Add website** or the **•••** menu on a bookmark to add or edit multiline notes. Clear the field and save to remove them. Expand **Notes** on the card to read them. Searching for text in a note automatically expands the matching note.
+Use **Add website** or the **•••** menu on a bookmark to add or edit multiline notes. Clear the field and save to remove them. Expand **Notes** on the card to read them. Only one note opens at a time. Searching expands the first matching note.
 
 Notes sync with bookmarks and appear in JSON backups and Git history. Avoid storing passwords or tokens here.
 
 ## Monitoring and appearance
 
-- Use the theme selector above the banner to switch between Dawn, Mint and Iris (light) or Midnight, Pine and Plum (dark). Each browser remembers its own choice.
+- Use the theme preview picker above the banner to switch between Dawn, Mint and Iris (light) or Midnight, Pine and Plum (dark). Each browser remembers its own choice.
 - Checks run on addition and at the configured interval while the page is open. Background tabs may throttle timers. Each open dashboard makes one function request per site per cycle.
 - Select the status row on a card to view its last 15 days of checks. IndexedDB stores timestamps, response codes, labels and hashed URL identifiers locally. Expired entries are removed at startup and every minute while running. When closed, cleanup resumes at next launch. This history stays on the device across sign-outs. Clearing browser site data removes it. No check logs go to GitHub.
 - The server sends GET requests to public IPv4 destinations on standard HTTP and HTTPS ports and follows up to four validated redirects. Use links that are safe to request repeatedly. Favicons load directly from bookmarked sites in the browser.

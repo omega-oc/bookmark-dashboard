@@ -8,6 +8,25 @@ for(const cidr of ['0.0.0.0/8','10.0.0.0/8','100.64.0.0/10','127.0.0.0/8','169.2
   const [ip,bits]=cidr.split('/');
   denied.addSubnet(ip,Number(bits));
 }
+function findIcon(html,page){
+  const head=html.split(/<\/head\s*>/i,1)[0];
+  let fallback;
+  for(const [tag] of head.matchAll(/<link\s[^>]*>/gi)){
+    const attrs={};
+    for(const m of tag.matchAll(/\s(rel|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)){
+      attrs[m[1].toLowerCase()]=m[2]??m[3]??m[4];
+    }
+    if(!attrs.href || !attrs.rel)continue;
+    try{
+      const icon=new URL(attrs.href.replace(/&amp;/gi,'&'),page);
+      if(icon.username||icon.password||icon.port||icon.href.length>2048)continue;
+      if(icon.origin!==page.origin && (icon.protocol!=='https:'||!/[.][a-z]{2,}$/i.test(icon.hostname)))continue;
+      if(/\bapple-touch-icon\b/i.test(attrs.rel))fallback=icon.href;
+      else if(/(^|\s)icon(\s|$)/i.test(attrs.rel))return icon.href;
+    }catch{}
+  }
+  return fallback;
+}
 function probe(u,address,signal){
   return new Promise((resolve,reject)=>{
     const client=u.protocol==='https:'?https:http;
@@ -28,7 +47,7 @@ function probe(u,address,signal){
         const maintenance=/\b(under (?:scheduled )?maintenance|(?:scheduled|down for|site|system|website|server) maintenance|maintenance (?:mode|in progress)|maintenance window)\b/i.test(heading)
           || /^\s*maintenance\s*$/i.test(heading)
           || /(?:we(?:'re| are)|(?:site|website) is) (?:currently )?(?:down for|undergoing|under) (?:scheduled )?maintenance/i.test(html);
-        resolve({status,redirect,maintenance});
+        resolve({status,redirect,maintenance,icon:findIcon(html,u)});
         response.destroy();
       }
       response.on('error',reject);
@@ -55,11 +74,11 @@ module.exports=async(req,res)=>{
       if(!['https:','http:'].includes(u.protocol)||u.port||u.username||u.password||u.hostname.includes(':'))return unknown();
       const {address}=await lookup(u.hostname,{family:4});
       if(denied.check(address))return unknown();
-      const {status,redirect,maintenance}=await probe(u,address,signal);
+      const {status,redirect,maintenance,icon}=await probe(u,address,signal);
       if(redirect){u=new URL(redirect,u);continue}
       const label=maintenance?'Maintenance':status>=200&&status<300?'Reachable':
         [401,403,429].includes(status)?'Restricted':status>=400?'Error':'Unverified';
-      return res.json({status,label});
+      return res.json({status,label,icon});
     }
     return unknown();
   }catch{return unknown()}

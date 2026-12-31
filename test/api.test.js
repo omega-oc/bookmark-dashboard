@@ -61,6 +61,9 @@ test('GET checks distinguish maintenance, errors and blocked redirects',async t=
   const cookie=await login();
   const pages=[
     [200,'<title>Welcome</title>','Reachable'],
+    [200,'<link href="assets/logo.png" rel="shortcut icon">','Reachable',null,'https://8.8.8.8/assets/logo.png'],
+    [200,'<link rel=icon href="javascript:alert(1)">','Reachable'],
+    [200,'<link rel="apple-touch-icon" href="/touch.png"><link rel="icon" href="https://cdn.example.org/favicon.svg">','Reachable',null,'https://cdn.example.org/favicon.svg'],
     [200,'<h1>Under maintenance</h1>','Maintenance'],
     [503,'<title>Scheduled maintenance</title>','Maintenance'],
     [503,'Service unavailable','Error'],
@@ -83,6 +86,7 @@ test('GET checks distinguish maintenance, errors and blocked redirects',async t=
   for(page of pages){
     const r=await call(health,'POST',{url:'https://8.8.8.8/'},cookie);
     assert.equal(r.body.label,page[2]);
+    assert.equal(r.body.icon,page[4]);
     assert.equal(r.body.status,page[3]?0:page[0]);
   }
 });
