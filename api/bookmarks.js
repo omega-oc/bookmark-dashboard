@@ -6,15 +6,10 @@ function valid(data){
 }
 module.exports=async(req,res)=>{
   if(!authorize(req,res))return;
-  const {GITHUB_TOKEN:token,GITHUB_OWNER:owner,GITHUB_DATA_REPO:repo}=process.env;
+  const github=require('../lib/github')();
   const fail=(status,error)=>res.status(status).json({error});
-  if(!token||!owner||!repo)return fail(503,'Missing GitHub configuration.');
+  if(!github)return fail(503,'Missing GitHub configuration.');
   if(!['GET','PUT'].includes(req.method))return fail(405,'Unsupported method.');
-  const root='https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo);
-  function github(path,options={}){
-    return fetch(root+path,{...options,redirect:'error',signal:AbortSignal.timeout(9000),
-      headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','User-Agent':'Out Book','Content-Type':'application/json'}});
-  }
   try{
     const path='/contents/data/bookmarks.json';
     // Overlap read-only requests. Never return content or perform a write

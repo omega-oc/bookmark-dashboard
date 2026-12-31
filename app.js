@@ -28,7 +28,7 @@ Object.entries(themes).forEach(([id,name],i)=>{
   btn.textContent=name;
   btn.onclick=()=>{
     applyTheme(id);
-    try{localStorage.setItem('linkdeck-theme',id)}catch{}
+    changePreference('theme',id);
     $('palette').close();
   };
   $(i<3?'lightChoices':'darkChoices').append(btn);
@@ -64,7 +64,8 @@ async function showHistory(site){
   entries.textContent='Loading...';
   $('history').showModal();
   try{
-    const rows=await monitorLog.list(site.url);
+    entries.textContent='Loading history...';
+    const rows=await syncedHistory(site.url);
     entries.textContent=rows.length?'':'No checks recorded yet.';
     if(rows.length)plotHistory(entries,rows);
     let offset=0;
@@ -150,7 +151,7 @@ try{setLayout(localStorage.getItem('outbook-layout')==='list')}catch{setLayout(f
 $('layout').onclick=()=>{
   const list=!$('groups').classList.contains('list');
   rearrange(()=>setLayout(list));
-  try{localStorage.setItem('outbook-layout',list?'list':'grid')}catch{}
+  changePreference('layout',list?'list':'grid');
 };
 function selectTab(i){
   showFavorites(false);
@@ -347,7 +348,7 @@ async function check(site){
   } catch(err) {
     if(err.status===401 && !dirty && !document.querySelector('dialog[open]'))location.reload();
   }
-  monitorLog.add(url,label,code,Date.now(),ms).catch(()=>{
+  monitorLog.add(url,label,code,Date.now(),ms).then(scheduleHistory).catch(()=>{
     $('note').textContent='Check history unavailable. Check browser storage permissions.';
   });
   results.set(site,{label,checkedAt:Date.now(),time:(Number.isFinite(ms)?ms+' ms / ':'')+(code?'HTTP '+code+' · ':'')+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});
@@ -482,7 +483,7 @@ function validate(obj){
 }
 $('settings').onclick=()=>{
   dialog('Settings',`<label>Check interval in minutes<input type="number" id="minutes" required min="1" max="1440" value="${data.minutes}"></label>
-    <p>Select a website status to see 15 days of checks on this device. A maintenance notice can appear even when the site returns HTTP 200.</p>
+    <p>Select a website status to see 15 days of synced checks. A maintenance notice can appear even when the site returns HTTP 200.</p>
     <button type="button" id="htmlExport">Export browser HTML</button>
     <label>Import browser bookmarks<input type="file" id="htmlImport" accept=".htm,.html"></label>
     <button type="button" id="export">Export backup</button>
@@ -543,7 +544,7 @@ async function save(){
   lockEditing(true);
   $('sync').textContent='Saving to GitHub...';
   try{
-    sha=(await api('bookmarks','PUT',{data,sha})).sha;
+    sha=(await serializeWrite(()=>api('bookmarks','PUT',{data,sha}))).sha;
     dirty=false;
     toast('Changes saved');
     $('sync').textContent='Saved to GitHub';
@@ -581,6 +582,7 @@ async function loadCollection(){
     $('startup').hidden=true;
     $('login').hidden=true;
     document.body.classList.remove('locked');
+    syncWorkspace();
     $('sync').textContent=sha?'Synced with GitHub':'Your first edit will create the collection on GitHub.';
   }catch(err){
     if(err.status===401){

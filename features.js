@@ -95,6 +95,7 @@ async function track(site){
     const key=await activityKey(site.url);
     const item=JSON.parse(localStorage.getItem(key)||'null');
     localStorage.setItem(key,JSON.stringify({time:Date.now(),count:(item?.count||0)+1}));
+    syncVisits();
   }catch{toast('Visit history unavailable on this browser')}
 }
 function openSite(site){
@@ -111,7 +112,7 @@ async function visits(freq){
     for(const site of all()){
       if(seen.has(site.url))continue;
       seen.add(site.url);
-      const item=JSON.parse(localStorage.getItem(await activityKey(site.url))||'null');
+      const item=await visitTotals(site.url);
       if(item)rows.push({site,...item});
     }
     if(body.request!==token)return;
@@ -389,9 +390,9 @@ try{
   wallpaper(localStorage.getItem('outbook-wall'));
 }catch{}
 $('accent').oninput=e=>applyAccent(e.target.value);
-$('accent').onchange=e=>localStorage.setItem('outbook-accent',e.target.value);
-$('resetAccent').onclick=()=>{localStorage.removeItem('outbook-accent');applyAccent(null)};
-$('clearWall').onclick=()=>{localStorage.removeItem('outbook-wall');wallpaper(null);$('wall').value=''};
+$('accent').onchange=e=>changePreference('accent',e.target.value);
+$('resetAccent').onclick=()=>{changePreference('accent',null)};
+$('clearWall').onclick=()=>{changePreference('wallpaper',null);$('wall').value=''};
 $('wall').onchange=async event=>{
   const file=event.target.files[0];if(!file)return;
   try{
@@ -403,7 +404,7 @@ $('wall').onchange=async event=>{
     canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
     image.close();
     const url=canvas.toDataURL('image/jpeg',.78);
-    localStorage.setItem('outbook-wall',url);wallpaper(url);
+    changePreference('wallpaper',url);
   }catch{alert('Choose a smaller JPEG, PNG or WebP image under 15 MB.')}
 };
 let installPrompt;

@@ -42,8 +42,19 @@ const monitorLog=(()=>{
       req.onerror=()=>reject(req.error);
     });
   }
+  async function batch(after){
+    const db=await database;
+    const store=db.transaction('checks').objectStore('checks');
+    const range=IDBKeyRange.lowerBound(after,true);
+    const values=store.getAll(range,2000);
+    const keys=store.getAllKeys(range,2000);
+    return new Promise((resolve,reject)=>{
+      store.transaction.oncomplete=()=>resolve({rows:values.result,last:keys.result.at(-1)});
+      store.transaction.onabort=()=>reject(store.transaction.error);
+    });
+  }
   const cleanup=()=>prune().catch(()=>{});
   cleanup();
   setInterval(cleanup,60000);
-  return {add,list};
+  return {add,list,batch,siteId};
 })();

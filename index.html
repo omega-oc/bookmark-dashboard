@@ -24,6 +24,7 @@
 <script defer src="orbit.js"></script>
 <script defer src="collection.js"></script>
 <script defer src="app.js"></script>
+<script defer src="sync.js"></script>
 <script defer src="features.js"></script>
 
 <body class="locked">
@@ -42,12 +43,12 @@
 <header><div class="wrap row"><strong><svg width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="10" fill="#ff633e"/><path d="M7 12l9-5 9 5-9 5zM7 17l9 5 9-5M7 22l9 5 9-5" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg>Out Book</strong>
 <div class="spacer"></div><button class="plain" id="logout">Sign out</button><button id="settings" title="Settings and backups" aria-label="Settings">⚙</button><button class="primary" id="add">＋ Add website</button></div></header>
 <main class="wrap">
-<div class="row" id="syncBar"><span id="sync" role="status"></span><button id="theme" aria-haspopup="dialog" aria-label="Change theme"></button>
+<div class="row" id="syncBar"><span id="sync" role="status"></span><button id="cloud" aria-live="polite" title="Sync appearance, visits and check history">Sync</button><button id="theme" aria-haspopup="dialog" aria-label="Change theme"></button>
 <dialog id="palette" aria-labelledby="paletteTitle">
 <div class="row"><h2 id="paletteTitle">Choose a theme</h2><div class="spacer"></div><button id="closePalette" aria-label="Close">&times;</button></div>
 <h3>Light</h3><div class="swatches" id="lightChoices"></div>
 <h3>Dark</h3><div class="swatches" id="darkChoices"></div>
-<h3>Personalize this browser</h3>
+<h3>Personalize Out Book</h3>
 <label class="row">Accent <input id="accent" type="color" value="#bd4222"><button id="resetAccent">Reset</button></label>
 <label>Wallpaper <input id="wall" type="file" accept="image/jpeg,image/png,image/webp"></label>
 <button id="clearWall">Remove wallpaper</button>
@@ -77,7 +78,7 @@
 </main>
 <dialog id="modal"><form id="form"><div class="row"><h2 id="heading"></h2><div class="spacer"></div><button type="button" id="close" aria-label="Close">×</button></div><div id="fields"></div><p id="error" role="alert"></p><div class="row"><button type="button" id="remove">Delete</button><div class="spacer"></div><button class="primary">Save changes</button></div></form></dialog>
 <dialog id="history"><div class="row"><h2 id="historyTitle"></h2><button id="dismiss" aria-label="Close history">Close</button></div>
-<p>Last 15 days on this browser</p><div id="entries"></div></dialog>
+<p>Last 15 days across devices</p><div id="entries"></div></dialog>
 <dialog id="panel"><div class="row"><h2 id="panelTitle"></h2><div class="spacer"></div><button id="panelClose" aria-label="Close">&times;</button></div><div id="panelContent"></div></dialog>
 <div id="toast" role="status" hidden></div>
 </html>

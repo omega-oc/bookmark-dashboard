@@ -322,3 +322,6 @@ body:not(.locked)::before{content:"";position:fixed;inset:0;z-index:-1;backgroun
     .card details[open]::details-content{height:auto;opacity:1}
   }
 }
+
+#cloud{font-size:12px;color:var(--muted);border-radius:20px;padding:7px 12px}
+#cloud.warn{border-color:#d99616;color:var(--ink)}

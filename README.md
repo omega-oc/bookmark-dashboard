@@ -1,10 +1,10 @@
 # Out Book
 
-A personal bookmark dashboard with tabs, groups, search, JSON backups and periodic reachability checks. The frontend uses plain HTML, CSS and JavaScript. Three Node.js functions run on Netlify or Vercel. No database or npm dependencies are required.
+A personal bookmark dashboard with tabs, groups, search, JSON backups and periodic reachability checks. The frontend uses plain HTML, CSS and JavaScript. Four Node.js functions run on Netlify or Vercel. No database or npm dependencies are required.
 
 ## Before switching from the old version
 
-Open the original dashboard in the browser and at the address where you saved your bookmarks. Choose **Settings → Export backup** before replacing the old files. The new app does not upload browser storage automatically. After deployment, sign in and use **Settings → Restore a trusted backup**. A restore replaces the entire collection, including settings. Export each browser separately if their collections differ.
+Open the original dashboard in the browser and at the address where you saved your bookmarks. Choose **Settings → Export backup** before replacing the old files. The app migrates browser preferences, visit counts and check history automatically. Legacy browser-only bookmarks still require JSON import. After deployment, sign in and use **Settings → Restore a trusted backup**. A restore replaces the entire collection, including settings. Export each browser separately if their collections differ.
 
 ## Deploy from GitHub
 
@@ -43,11 +43,11 @@ Set a renewal reminder before token expiration. Expiration stops synchronization
 
 1. Connect the application repository to your Netlify project. For an existing site, verify the production branch includes netlify.toml, netlify/functions/, scripts/, lib/ and api/. Use the repository root as the base directory.
 2. The committed netlify.toml runs **node scripts/build-netlify.mjs**, publishes **dist**, and bundles **netlify/functions**. The generated dist directory only contains the frontend. Uploading dist alone will leave the API unavailable.
-3. In **Project configuration ? Environment variables**, enter the five variables listed below. Include the production context and Functions scope (or all scopes). Reuse your private data repository to retain existing bookmarks.
-4. Trigger a new production deploy. Confirm the deploy lists auth, bookmarks and health as functions. The wrappers map directly to /api/auth, /api/bookmarks and /api/health using custom paths. No redirects are required.
+3. In **Project configuration > Environment variables**, enter the five variables listed below. Include the production context and Functions scope (or all scopes). Reuse your private data repository to retain existing bookmarks.
+4. Trigger a new production deploy. Confirm the deploy lists auth, bookmarks, health and sync as functions. The wrappers map directly to /api/auth, /api/bookmarks, /api/health and /api/sync using custom paths. No redirects are required.
 5. If login still returns 404, check the deployed commit, base directory and function list. In the browser Network panel, a signed-out dashboard should receive HTTP 401 from GET /api/bookmarks. A 503 from POST /api/auth indicates missing or invalid environment configuration. A 200 on login should set a session cookie.
 
-Netlify and Vercel share the same handlers. Each domain has its own session, local theme preference and check history. See [Netlify function routing](https://docs.netlify.com/build/functions/get-started/) and [function environment variables](https://docs.netlify.com/build/functions/environment-variables/).
+Netlify and Vercel share the same handlers. Each domain has its own session. Use the same private repository for shared data. See [Netlify function routing](https://docs.netlify.com/build/functions/get-started/) and [function environment variables](https://docs.netlify.com/build/functions/environment-variables/).
 
 #### Vercel
 
@@ -81,6 +81,23 @@ Click **Deploy**. Redeploy after changing environment variables. Never put secre
 4. Sign in from another browser and verify the bookmark appears. Edit it and return focus to the first window to refresh.
 5. Sign out and reload to verify the sign-in screen appears.
 
+## Private GitHub storage and migration
+
+No new environment variables or token scopes are required. Limit the fine-grained GitHub token to the private data repository with Contents read/write and the required metadata access. Keep the token on the server. The application uses the [repository Contents API](https://docs.github.com/en/rest/repos/contents) and reads larger files with the [Git blobs API](https://docs.github.com/en/rest/git/blobs).
+
+| Repository file | Contents |
+| --- | --- |
+| data/bookmarks.json | Tabs, groups, order, links, tags, notes, favorites, tasks, recycle bin and check interval |
+| data/preferences.json | Selected theme, accent, list/grid view and resized JPEG wallpaper |
+| data/visits.json | Hashed URL identifiers, counts per browser and last-opened timestamps |
+| data/checks.json.gz | Compressed rolling 15-day check history, including response codes and timings |
+
+After deploying, sign in on the original browser and domain first. Let the status beside the theme picker reach **Synced** before closing the page or clearing site data. Repeat on each browser containing prior activity. Browser-only data cannot be retrieved from another device until the original device uploads it. A different origin, including another hosting domain, has separate browser storage. If settings already exist online, they take priority over local defaults. Select a theme or re-upload the wallpaper to change the shared choice.
+
+Changes to appearance are sent after selection. Visit counters merge by browser. Check rows upload in batches after checks finish, with a local checkpoint for retries. **Retry sync** retries pending data. A temporary connection failure can leave changes on just the originating browser. Verify **Synced** and the separate bookmark save status before clearing browser data. Sessions, UI interactions such as open dialogs and search filters, and local retry markers stay device-specific.
+
+The active history excludes checks older than 15 days. GitHub keeps old revisions, including past wallpapers and deleted history. The check file is trimmed when synced. Frequent checks and visits create commits and increase repository storage and API usage. Sync files are limited to 4 MB each, with a 3.5 MB encoded wallpaper limit. Keep an independent backup of the entire private data repository. The in-app JSON export contains only the bookmark collection, not the three other files.
+
 ## Behavior and recovery
 
 - All signed-in browsers share one collection. Reads happen on login, page load and window focus when no editor or unsaved change is active. Each save uses the GitHub file SHA to guard against conflicting edits.
@@ -94,12 +111,12 @@ Click **Deploy**. Redeploy after changing environment variables. Never put secre
 | --- | --- |
 | Quick find or Ctrl/Cmd + K | Search all tabs, URLs, tags, descriptions, notes and commands. Navigate with the arrow keys, Enter and Escape. |
 | Add website | Enter a URL to look up the title and description. The checker fetches the page after you stop typing. Review the suggestions, add comma-separated tags and confirm any duplicate. |
-| Recent and Most visited | Show up to 50 sites opened through this browser. Only hashed URL keys, counts and timestamps are stored locally. |
+| Recent and Most visited | Show up to 50 sites opened from Out Book across synced devices. |
 | Right-click or the three-dot menu | Open, edit, move, copy, check history, duplicate or recycle a website. |
 | Notes & tasks | Add personal notes and checklist items. Use Save notes & tasks to sync them to GitHub. Closing without saving discards changes. |
 | Recycle bin | Recover deleted tabs, groups or sites for 30 days. Restore uses the original parent names when available, otherwise the current tab or first group. Expired entries disappear on load or while open and are removed from the JSON on the next save. Git history may retain earlier copies. |
-| Theme picker | Choose a preset, adjust the accent color and upload a local wallpaper. The browser resizes the image before storing it locally. |
-| Settings | Export browser bookmarks to HTML or import a trusted browser HTML export into a new tab. Nested folders become group paths. Duplicates and unsupported URLs are skipped. Use JSON for a full backup including tags, tasks and notes. |
+| Theme picker | Choose a preset, adjust the accent color and upload a local wallpaper. The browser resizes the image before syncing it to the private repository. |
+| Settings | Export browser bookmarks to HTML or import a trusted browser HTML export into a new tab. Nested folders become group paths. Duplicates and unsupported URLs are skipped. Use JSON for a collection backup including tags, tasks and notes. |
 
 Drag the dotted handles on tabs and group names to reorder them, or focus the heading and press Alt with an arrow key. A confirmation appears after saving. The GitHub collection limit includes the recycle bin, notes and tasks.
 
@@ -111,7 +128,7 @@ Deploy the complete repository over HTTPS. Use **Install app** when your browser
 
 ## Organize bookmarks
 
-Use **New tab** to create a workspace with an empty General group. Use **New group** to add another section. Select a group heading to collapse or reopen it. Star a bookmark to mark it as a favorite across devices. The toolbar star filters the current tab, and the list button switches between tiles and compact rows in this browser.
+Use **New tab** to create a workspace with an empty General group. Use **New group** to add another section. Select a group heading to collapse or reopen it. Star a bookmark to mark it as a favorite across devices. The toolbar star filters the current tab, and the list button switches between tiles and compact rows across devices.
 
 Drag the six-dot handle onto another tile to take its position, or drop into another group in the same tab. Use the arrow keys on a focused handle to reorder within a group. Changes sync to GitHub.
 
@@ -127,9 +144,9 @@ Notes sync with bookmarks and appear in JSON backups and Git history. Avoid stor
 
 The animated globe shows the active tab. Each orbital marker represents a website and follows its latest status color. Select a count to filter the cards. The percentage describes the most recent checks, not historical uptime. Drag the globe horizontally to spin it. The globe respects reduced-motion preferences.
 
-- Use the theme preview picker above the banner to switch between Dawn, Mint and Iris (light) or Midnight, Pine and Plum (dark). Each browser remembers its own choice.
+- Use the theme preview picker above the banner to switch between Dawn, Mint and Iris (light) or Midnight, Pine and Plum (dark). The selected preset syncs across devices.
 - Checks run on addition and at the configured interval while the page is open. Background tabs may throttle timers. Each open dashboard makes one function request per site per cycle.
-- Select the status row on a card to view its last 15 days of checks. IndexedDB stores timestamps, response codes, labels and hashed URL identifiers locally. Expired entries are removed at startup and every minute while running. When closed, cleanup resumes at next launch. This history stays on the device across sign-outs. Clearing browser site data removes it. No check logs go to GitHub.
+- Select the status row on a card to view its last 15 days of checks. IndexedDB stores timestamps, response codes, labels and hashed URL identifiers locally. Expired entries are removed at startup and every minute while running. When closed, cleanup resumes at next launch. This history stays on the device across sign-outs. Clearing browser site data removes it. The private repository keeps a synchronized copy.
 - The server sends GET requests to public IPv4 destinations on standard HTTP and HTTPS ports and follows up to four validated redirects. Use links that are safe to request repeatedly. Favicons load directly from bookmarked sites in the browser.
 
 | Status | Meaning |
@@ -144,6 +161,6 @@ The animated globe shows the active tab. Each orbital marker represents a websit
 
 Use a current Node.js release such as Node 24. Copy .env.example to .env.local and supply development values. Run `npx netlify-cli dev` for Netlify or `npx vercel dev` from the project root and open the localhost URL it prints. Opening index.html directly cannot run the API.
 
-Run `node --test test/api.test.js test/netlify.test.mjs` for offline API tests with simulated GitHub responses. No real credentials are needed.
+Run `node --test test/api.test.js test/netlify.test.mjs test/sync.test.mjs` for offline API tests with simulated GitHub responses. No real credentials are needed.
 
 See the [GitHub Contents API](https://docs.github.com/en/rest/repos/contents), [Vercel Node.js runtime](https://vercel.com/docs/functions/runtimes/node-js) and [Vercel environment variables](https://vercel.com/docs/environment-variables).
