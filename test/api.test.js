@@ -44,9 +44,45 @@ test('private storage, creation, reading, updates and stale revisions',async t=>
   assert.equal((await read()).body.sha,null);
   assert.equal((await write({},null)).code,400);
   const data={minutes:5,tabs:[{name:'Work',groups:[{name:'Daily',sites:[]}]}]};
+  const sites=data.tabs[0].groups[0].sites;
+  sites.push({name:'Original',url:'https://example.org/'},{name:'Docs',url:'https://example.com/',notes:42});
+  assert.equal((await write(data,null)).code,400);
+  sites[1].notes='Reference material\nUse <examples> & guides';
   const {sha}=(await write(data,null)).body;
   assert.deepEqual((await read()).body.data,data);
   data.minutes=10;
   assert.equal((await write(data,sha)).code,200);
   assert.equal((await write(data,sha)).code,409);
+});
+
+test('GET checks distinguish maintenance, errors and blocked redirects',async t=>{
+  const {Readable}=require('node:stream');
+  const {EventEmitter}=require('node:events');
+  const cookie=await login();
+  const pages=[
+    [200,'<title>Welcome</title>','Reachable'],
+    [200,'<h1>Under maintenance</h1>','Maintenance'],
+    [503,'<title>Scheduled maintenance</title>','Maintenance'],
+    [503,'Service unavailable','Error'],
+    [501,'Not implemented','Error'],
+    [403,'Access denied','Restricted'],
+    [302,'','Unverified','http://127.0.0.1/']
+  ];
+  let page;
+  t.mock.method(require('node:https'),'request',(url,opts,callback)=>{
+    assert.equal(opts.method,'GET');
+    const request=new EventEmitter();
+    request.end=()=>{
+      const response=Readable.from([Buffer.from(page[1])]);
+      response.statusCode=page[0];
+      response.headers={'content-type':'text/html',location:page[3]};
+      callback(response);
+    };
+    return request;
+  });
+  for(page of pages){
+    const r=await call(health,'POST',{url:'https://8.8.8.8/'},cookie);
+    assert.equal(r.body.label,page[2]);
+    assert.equal(r.body.status,page[3]?0:page[0]);
+  }
 });

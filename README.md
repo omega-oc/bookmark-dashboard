@@ -74,8 +74,26 @@ Click **Deploy**. Redeploy after changing environment variables. Never put secre
 - If an edit was deleted, download the earlier JSON from the private repository's file history and restore it through Settings. Keep occasional independent offline exports. Git history retains deleted URLs, so avoid saving links containing credentials or access tokens.
 - For sync errors, verify repository privacy, spelling, token expiration, Contents permission, default branch rules and the deployed environment variables. A changed password or session secret invalidates previous sessions.
 - Sessions use a signed, secure, HTTP-only cookie valid for 12 hours. This is a single shared password application. Configure rate limiting for POST /api/auth in Vercel Firewall before exposing it widely. Sign out on shared devices.
-- Checks run on addition and at the configured interval while the page is open. Background tabs may throttle timers. Each open dashboard makes one function request per site per cycle. Results stay in memory and never trigger commits.
-- The server sends HEAD requests to public IPv4 destinations on default HTTP or HTTPS ports. It does not follow redirects. HTTP 200–399 counts as reachable. Other responses, timeouts, IPv6-only destinations and blocked requests appear as unverified. Favicons load directly from bookmarked sites in your browser.
+## Bookmark notes
+
+Use **Add website** or the **•••** menu on a bookmark to add or edit multiline notes. Clear the field and save to remove them. Expand **Notes** on the card to read them. Searching for text in a note automatically expands the matching note.
+
+Notes sync with bookmarks and appear in JSON backups and Git history. Avoid storing passwords or tokens here.
+
+## Monitoring and appearance
+
+- Use the theme selector above the banner to switch between Dawn, Mint and Iris (light) or Midnight, Pine and Plum (dark). Each browser remembers its own choice.
+- Checks run on addition and at the configured interval while the page is open. Background tabs may throttle timers. Each open dashboard makes one function request per site per cycle.
+- Select the status row on a card to view its last 15 days of checks. IndexedDB stores timestamps, response codes, labels and hashed URL identifiers locally. Expired entries are removed at startup and every minute while running. When closed, cleanup resumes at next launch. This history stays on the device across sign-outs. Clearing browser site data removes it. No check logs go to GitHub.
+- The server sends GET requests to public IPv4 destinations on standard HTTP and HTTPS ports and follows up to four validated redirects. Use links that are safe to request repeatedly. Favicons load directly from bookmarked sites in the browser.
+
+| Status | Meaning |
+| --- | --- |
+| Reachable | HTTP 2xx without a detected maintenance message |
+| Maintenance | A common English maintenance notice was detected within the first 32 KiB of HTML or plain text. Dynamic pages or unusual wording may be missed. |
+| Restricted | HTTP 401, 403 or 429 |
+| Error | Other HTTP 4xx or 5xx responses, including a 501 returned for GET |
+| Unverified | The check could not confirm a result, for example due to timeouts, disallowed destinations or excessive redirects |
 
 ## Local development and tests
 

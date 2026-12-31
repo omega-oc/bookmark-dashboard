@@ -6,6 +6,7 @@ function valid(data){
     list(data.tabs)&&data.tabs.every(t=>named(t)&&list(t.groups)&&t.groups.every(g=>
       named(g)&&Array.isArray(g.sites)&&g.sites.every(s=>{
         if(!named(s)||typeof s.url!=='string'||!URL.canParse(s.url))return false;
+        if(s.notes!==undefined && typeof s.notes!=='string')return false;
         const u=new URL(s.url);
         return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password;
       })));

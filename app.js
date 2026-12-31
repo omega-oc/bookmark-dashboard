@@ -12,6 +12,42 @@ let current = 0, timer;
 const results = new WeakMap();
 const tab = () => data.tabs[current];
 const all = () => data.tabs.flatMap(t=>t.groups.flatMap(g=>g.sites));
+const labels=['Reachable','Maintenance','Restricted','Error','Unverified','Checking'];
+try{$('theme').value=localStorage.getItem('linkdeck-theme')||
+  (matchMedia('(prefers-color-scheme: dark)').matches?'night':'dawn')}catch{}
+$('theme').onchange=()=>{
+  document.documentElement.dataset.theme=$('theme').value;
+  try{localStorage.setItem('linkdeck-theme',$('theme').value)}catch{}
+};
+$('theme').onchange();
+$('dismiss').onclick=()=>$('history').close();
+async function showHistory(site){
+  $('historyTitle').textContent=site.name;
+  const entries=$('entries');
+  entries.textContent='Loading...';
+  $('history').showModal();
+  try{
+    const rows=await monitorLog.list(site.url);
+    entries.textContent=rows.length?'':'No checks recorded yet.';
+    let offset=0;
+    function page(){
+      const more=document.createElement('button');
+      more.textContent='Show older checks';
+      more.onclick=()=>{more.remove();page()};
+      for(const row of rows.slice(offset,offset+50)){
+        const line=document.createElement('div');
+        line.className='logLine';
+        const stamp=document.createElement('time');
+        stamp.textContent=new Date(row.time).toLocaleString();
+        line.append(stamp,row.label+(row.code?' - HTTP '+row.code:''));
+        entries.append(line);
+      }
+      offset+=50;
+      if(offset<rows.length)entries.append(more);
+    }
+    page();
+  }catch{entries.textContent='Browser storage unavailable.'}
+}
 const state = site => results.get(site)?.label || 'Checking';
 const dot = label => '<i class="dot '+label+'"></i>';
 function selectTab(i){
@@ -29,17 +65,28 @@ function render(){
     section.innerHTML=`<div class="row"><h2>${escapeHTML(g.name)}</h2><span class="count">${g.sites.length}</span><div class="spacer"></div><button class="plain" data-group="${i}" aria-label="Edit group">•••</button><button class="plain" data-add="${i}" aria-label="Add website to group">＋</button></div><div class="grid"></div>`;
     const grid=section.lastChild;
     g.sites.forEach((site,j)=>{
-      if (![site.name,site.url,g.name].some(v=>v.toLowerCase().includes(q))) return;
+      if (![site.name,site.url,g.name,site.notes||''].some(v=>v.toLowerCase().includes(q))) return;
       const card=document.createElement('article');
       card.className='card';
       const url=new URL(site.url);
-      card.innerHTML=`<a target="_blank" rel="noopener noreferrer"><span class="logo"><img alt=""></span><span class="info"><b>${escapeHTML(site.name)}</b><span class="host">${escapeHTML(url.host)}</span></span></a><button class="plain" aria-label="Edit website">•••</button><div class="row status"></div>`;
+      card.innerHTML=`<a target="_blank" rel="noopener noreferrer"><span class="logo"><img alt=""></span><span class="info"><b>${escapeHTML(site.name)}</b><span class="host">${escapeHTML(url.host)}</span></span></a><button class="plain" aria-label="Edit website">•••</button><button class="row status" title="View check history"></button>`;
       const link=card.querySelector('a');
       link.href=link.title=site.url;
       const img=card.querySelector('img');
       img.onerror=()=>img.parentElement.textContent=site.name[0].toUpperCase();
       img.src=url.origin+'/favicon.ico';
       card.querySelector('button').onclick=()=>editSite(i,j);
+      if(site.notes){
+        const notes=document.createElement('details');
+        const summary=document.createElement('summary');
+        summary.textContent='Notes';
+        const body=document.createElement('p');
+        body.textContent=site.notes;
+        notes.append(summary,body);
+        notes.open=!!q && site.notes.toLowerCase().includes(q);
+        card.lastChild.before(notes);
+      }
+      card.lastChild.onclick=()=>showHistory(site);
       card.site=site;
       grid.append(card);
     });
@@ -50,7 +97,7 @@ function render(){
 }
 function update(){
   const sites=tab().groups.flatMap(g=>g.sites);
-  $('stats').innerHTML='<span>'+sites.length+' websites</span>'+['Reachable','Unverified','Checking'].map(label=>{
+  $('stats').innerHTML='<span>'+sites.length+' websites</span>'+labels.map(label=>{
     const n=sites.filter(s=>state(s)===label).length;
     return n?`<span>${dot(label)}${n} ${label.toLowerCase()}</span>`:'';
   }).join('');
@@ -69,11 +116,15 @@ async function check(site){
   results.set(site,{pending:true,label:'Checking'});
   let label='Unverified', code=0;
   try {
-    code=(await api('health','POST',{url})).status;
-    if(code>=200 && code<400)label='Reachable';
+    const result=await api('health','POST',{url});
+    code=Number(result.status)||0;
+    if(labels.includes(result.label))label=result.label;
   } catch(err) {
     if(err.status===401 && !dirty && !$('modal').open)location.reload();
   }
+  monitorLog.add(url,label,code,Date.now()).catch(()=>{
+    $('note').textContent='Check history unavailable. Check browser storage permissions.';
+  });
   results.set(site,{label,time:(code?'HTTP '+code+' · ':'')+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});
   update();
 }
@@ -91,7 +142,7 @@ $('query').oninput=render;
 $('filter').onchange=update;
 $('check').onclick=refresh;
 document.onkeydown=e=>{
-  if(data && e.key==='/' && !$('modal').open && document.activeElement!==$('query')){
+  if(data && e.key==='/' && !$('modal').open && !$('history').open && document.activeElement!==$('query')){
     e.preventDefault(); $('query').focus();
   }
 };
@@ -153,8 +204,10 @@ function editSite(i,j){
   const groups=tab().groups, list=groups[i].sites, site=list[j];
   dialog(site?'Edit website':'Add website',nameField(site)+
     `<label>Website URL<input required id="url" placeholder="example.com" value="${escapeHTML(site?.url||'')}"></label>
-    <label>Group<select id="dest">${groups.map((g,k)=>`<option value="${k}" ${i===k?'selected':''}>${escapeHTML(g.name)}</option>`).join('')}</select></label>`,()=>{
+    <label>Group<select id="dest">${groups.map((g,k)=>`<option value="${k}" ${i===k?'selected':''}>${escapeHTML(g.name)}</option>`).join('')}</select></label>
+    <label>Notes (optional)<textarea id="notes" rows="4" placeholder="What is this website useful for?">${escapeHTML(site?.notes||'')}</textarea></label>`,()=>{
     const next={name:readName(),url:address($('url').value)};
+    if($('notes').value.trim())next.notes=$('notes').value.trim();
     const dest=groups[$('dest').value].sites;
     if(site && dest===list)list[j]=next;
     else {
@@ -170,12 +223,15 @@ function validate(obj){
     if(!Array.isArray(list)||(!empty&&!list.length)||list.some(v=>typeof v.name!=='string'||!v.name.trim()))throw Error('Invalid backup.');
     return list;
   }
-  for(const t of items(obj.tabs))for(const g of items(t.groups))for(const s of items(g.sites,true))s.url=address(s.url);
+  for(const t of items(obj.tabs))for(const g of items(t.groups))for(const s of items(g.sites,true)){
+    if(s.notes!==undefined && typeof s.notes!=='string')throw Error('Invalid bookmark notes.');
+    s.url=address(s.url);
+  }
   return obj;
 }
 $('settings').onclick=()=>{
   dialog('Settings',`<label>Check interval in minutes<input type="number" id="minutes" required min="1" max="1440" value="${data.minutes}"></label>
-    <p>Reachable means the server received HTTP 2xx or 3xx. Other responses, blocked checks and timeouts are unverified.</p>
+    <p>Select a website status to see 15 days of checks on this device. A maintenance notice can appear even when the site returns HTTP 200.</p>
     <button type="button" id="export">Export backup</button>
     <label>Restore a trusted backup<input type="file" id="import" accept=".json"></label>`,()=>{
       data.minutes=Number($('minutes').value);

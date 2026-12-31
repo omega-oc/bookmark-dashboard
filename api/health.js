@@ -8,27 +8,59 @@ for(const cidr of ['0.0.0.0/8','10.0.0.0/8','100.64.0.0/10','127.0.0.0/8','169.2
   const [ip,bits]=cidr.split('/');
   denied.addSubnet(ip,Number(bits));
 }
+function probe(u,address,signal){
+  return new Promise((resolve,reject)=>{
+    const client=u.protocol==='https:'?https:http;
+    // Validate and pin each hop. Never forward dashboard headers or cookies.
+    const request=client.request(u,{method:'GET',agent:false,family:4,signal,
+      headers:{Accept:'text/html,*/*;q=0.8','Accept-Encoding':'identity','User-Agent':'Linkdeck/1.0'},
+      lookup:(_host,_options,done)=>done(null,address,4)
+    },response=>{
+      const status=response.statusCode;
+      const location=response.headers.location;
+      const redirect=[301,302,303,307,308].includes(status)&&location;
+      const chunks=[];
+      let remaining=32768;
+      function finish(){
+        const html=Buffer.concat(chunks).toString();
+        const heading=Array.from(html.matchAll(/<(title|h1|h2)\b[^>]*>([\s\S]*?)<\/\1>/gi),
+          match=>match[2].replace(/<[^>]*>/g,' ')).join(' ');
+        const maintenance=/\b(under (?:scheduled )?maintenance|(?:scheduled|down for|site|system|website|server) maintenance|maintenance (?:mode|in progress)|maintenance window)\b/i.test(heading)
+          || /^\s*maintenance\s*$/i.test(heading)
+          || /(?:we(?:'re| are)|(?:site|website) is) (?:currently )?(?:down for|undergoing|under) (?:scheduled )?maintenance/i.test(html);
+        resolve({status,redirect,maintenance});
+        response.destroy();
+      }
+      response.on('error',reject);
+      if(redirect||!/(html|text\/plain)/i.test(response.headers['content-type']||''))return finish();
+      response.on('data',chunk=>{
+        chunks.push(chunk.subarray(0,remaining));
+        remaining-=chunk.length;
+        if(remaining<=0)finish();
+      });
+      response.on('end',finish);
+    });
+    request.on('error',reject);
+    request.end();
+  });
+}
 module.exports=async(req,res)=>{
   if(!authorize(req,res))return;
   if(req.method!=='POST')return res.status(405).end();
-  const unknown=()=>res.json({status:0});
+  const unknown=()=>res.json({status:0,label:'Unverified'});
   try{
-    const u=new URL(req.body.url);
-    if(!['https:','http:'].includes(u.protocol)||u.port||u.username||u.password||u.hostname.includes(':'))return unknown();
-    const {address}=await lookup(u.hostname,{family:4});
-    if(denied.check(address))return unknown();
-    // Pin the validated address and never follow redirects.
-    const status=await new Promise((resolve,reject)=>{
-      const client=u.protocol==='https:'?https:http;
-      const request=client.request(u,{method:'HEAD',agent:false,family:4,
-        lookup:(_host,_options,done)=>done(null,address,4),
-        signal:AbortSignal.timeout(7000)},response=>{
-          response.destroy();
-          resolve(response.statusCode);
-        });
-      request.on('error',reject);
-      request.end();
-    });
-    res.json({status});
+    const signal=AbortSignal.timeout(10000);
+    let u=new URL(req.body.url);
+    for(let hop=0;hop<=4;hop++){
+      if(!['https:','http:'].includes(u.protocol)||u.port||u.username||u.password||u.hostname.includes(':'))return unknown();
+      const {address}=await lookup(u.hostname,{family:4});
+      if(denied.check(address))return unknown();
+      const {status,redirect,maintenance}=await probe(u,address,signal);
+      if(redirect){u=new URL(redirect,u);continue}
+      const label=maintenance?'Maintenance':status>=200&&status<300?'Reachable':
+        [401,403,429].includes(status)?'Restricted':status>=400?'Error':'Unverified';
+      return res.json({status,label});
+    }
+    return unknown();
   }catch{return unknown()}
 };
