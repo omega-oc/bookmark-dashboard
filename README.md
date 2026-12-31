@@ -1,0 +1,86 @@
+# Linkdeck
+
+A personal bookmark dashboard with tabs, groups, search, JSON backups and periodic reachability checks. The frontend uses plain HTML, CSS and JavaScript. Three Node.js functions run on Vercel. No database or npm dependencies are required.
+
+## Before switching from the old version
+
+Open the original dashboard in the browser and at the address where you saved your bookmarks. Choose **Settings → Export backup** before replacing the old files. The new app does not upload browser storage automatically. After deployment, sign in and use **Settings → Restore a trusted backup**. A restore replaces the entire collection, including settings. Export each browser separately if their collections differ.
+
+## Deploy from GitHub
+
+### 1. Create two repositories
+
+| Repository | Contents | Connect to Vercel |
+| --- | --- | --- |
+| bookmark-dashboard | All application files from this folder including api/ and lib/ | Yes |
+| bookmark-dashboard-data | Private storage for data/bookmarks.json | No |
+
+Create the data repository as **private** and select **Add a README** so it has an initial commit and default branch. Leave the JSON file absent. Linkdeck creates it on the first save. The default branch must accept direct commits from the token owner. The API refuses public data repositories.
+
+Push this folder to the application repository with index.html at its root. For an empty application repository, run the following in this folder after replacing YOUR_USERNAME.
+
+```sh
+git init
+git add .
+git status
+git commit -m "Add Linkdeck dashboard"
+git branch -M main
+git remote add origin https://github.com/YOUR_USERNAME/bookmark-dashboard.git
+git push -u origin main
+```
+
+Review staged files before committing. Keep credentials and personal exports outside the application repository.
+
+### 2. Create a GitHub token
+
+Open [GitHub fine-grained tokens](https://github.com/settings/personal-access-tokens/new). Choose the data repository owner, **Only select repositories** and just the private data repository. Set **Repository permissions → Contents → Read and write**. Keep the required metadata permission. Generate the token and save it securely. If the owner is an organization, check whether approval is required.
+
+Set a renewal reminder before token expiration. Expiration stops synchronization but leaves the file and its history in GitHub.
+
+### 3. Configure Vercel
+
+Open [New Project](https://vercel.com/new), import the application repository and choose **Other** for the framework. Use the repository root. Leave the build and install commands unset and keep the default output directory. Vercel serves the static files and runs the handlers under api/.
+
+Add these environment variables to **Production** before deploying. Use a separate data repository and credentials for previews if needed. Keep production secrets away from untrusted preview code.
+
+| Variable | Value |
+| --- | --- |
+| GITHUB_OWNER | GitHub username or organization owning the data repository |
+| GITHUB_DATA_REPO | bookmark-dashboard-data without owner or .git |
+| GITHUB_TOKEN | Fine-grained token from step 2 |
+| DASHBOARD_PASSWORD | Unique long random password from a password manager |
+| SESSION_SECRET | Independent random secret of at least 32 characters |
+
+Generate a session secret locally with Node.js.
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Click **Deploy**. Redeploy after changing environment variables. Never put secrets in app.js or index.html. The included .env.example lists variable names only.
+
+### 4. Verify the installation
+
+1. Open the HTTPS deployment and sign in. A new collection starts with Workspace → General.
+2. Add a website and wait for **Saved to GitHub**.
+3. Check that data/bookmarks.json exists in the private repository. It contains tabs, groups, websites and the check interval in one revision.
+4. Sign in from another browser and verify the bookmark appears. Edit it and return focus to the first window to refresh.
+5. Sign out and reload to verify the sign-in screen appears.
+
+## Behavior and recovery
+
+- All signed-in browsers share one collection. Reads happen on login, page load and window focus when no editor or unsaved change is active. Each save uses the GitHub file SHA to guard against conflicting edits.
+- If saving fails, keep the tab open and choose **Export edits** before reloading. Reload the current version and reapply the missing changes. Import only if you intend to replace everything. The collection size limit is 950,000 bytes including formatting.
+- If an edit was deleted, download the earlier JSON from the private repository's file history and restore it through Settings. Keep occasional independent offline exports. Git history retains deleted URLs, so avoid saving links containing credentials or access tokens.
+- For sync errors, verify repository privacy, spelling, token expiration, Contents permission, default branch rules and the deployed environment variables. A changed password or session secret invalidates previous sessions.
+- Sessions use a signed, secure, HTTP-only cookie valid for 12 hours. This is a single shared password application. Configure rate limiting for POST /api/auth in Vercel Firewall before exposing it widely. Sign out on shared devices.
+- Checks run on addition and at the configured interval while the page is open. Background tabs may throttle timers. Each open dashboard makes one function request per site per cycle. Results stay in memory and never trigger commits.
+- The server sends HEAD requests to public IPv4 destinations on default HTTP or HTTPS ports. It does not follow redirects. HTTP 200–399 counts as reachable. Other responses, timeouts, IPv6-only destinations and blocked requests appear as unverified. Favicons load directly from bookmarked sites in your browser.
+
+## Local development and tests
+
+Use a current Node.js release such as Node 24. Copy .env.example to .env.local and supply development values. Run `npx vercel dev` from the project root and open the localhost URL it prints. Opening index.html directly cannot run the API.
+
+Run `node --test test/api.test.js` for offline API tests with simulated GitHub responses. No real credentials are needed.
+
+See the [GitHub Contents API](https://docs.github.com/en/rest/repos/contents), [Vercel Node.js runtime](https://vercel.com/docs/functions/runtimes/node-js) and [Vercel environment variables](https://vercel.com/docs/environment-variables).
