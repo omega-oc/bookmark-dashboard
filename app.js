@@ -47,6 +47,8 @@ function showIcon(card){
   logo.dataset.source=source;
   const image=new Image();
   image.alt='';
+  image.loading='lazy';
+  image.decoding='async';
   image.referrerPolicy='no-referrer';
   image.onerror=()=>{
     if(image.src!==url.origin+'/favicon.ico')image.src=url.origin+'/favicon.ico';
@@ -86,13 +88,58 @@ async function showHistory(site){
 }
 const state = site => results.get(site)?.label || 'Checking';
 const dot = label => '<i class="dot '+label+'"></i>';
+// Animate deliberate changes only. Health checks never trigger layout measurements.
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const cardMotions=new Set();
+function stopCardMotions(){
+  for(const motion of cardMotions)motion.cancel();
+  cardMotions.clear();
+}
+reduceMotion.addEventListener('change',stopCardMotions);
+function rearrange(change,direction=0){
+  stopCardMotions();
+  const root=$('groups');
+  if(reduceMotion.matches||!root.animate||document.body.classList.contains('locked')||document.hidden){
+    change();
+    return;
+  }
+  const cards=()=>root.querySelectorAll('section:not([hidden]) .grid:not([hidden]) .card:not([hidden])');
+  const before=cards();
+  // Avoid expensive full-page measurements on large collections.
+  if(before.length>120){change();return}
+  const previous=new Map();
+  for(const card of before)previous.set(card.site,card.getBoundingClientRect());
+  change();
+  const after=cards();
+  if(after.length>120)return;
+  const moves=[];
+  for(const card of after){
+    const box=card.getBoundingClientRect();
+    if(box.bottom<0||box.top>innerHeight)continue;
+    const old=previous.get(card.site);
+    const dx=old?old.left-box.left:direction*14;
+    const dy=old?old.top-box.top:8;
+    if(old&&Math.abs(dx)+Math.abs(dy)<1&&old.width===box.width)continue;
+    const slide=old&&old.width===box.width&&Math.abs(dy)<innerHeight*.6;
+    moves.push({card,from:slide?{translate:dx+'px '+dy+'px'}:
+      {opacity:.25,translate:(direction*14)+'px 8px'}});
+  }
+  moves.forEach(({card,from},index)=>{
+    const motion=card.animate([from,{translate:'0px 0px',opacity:1}],{
+      duration:240,delay:direction?Math.min(index*16,80):0,
+      easing:'cubic-bezier(.2,.75,.25,1)',fill:'backwards'
+    });
+    cardMotions.add(motion);
+    motion.onfinish=motion.oncancel=()=>cardMotions.delete(motion);
+  });
+}
 const collapsed=new WeakSet();
 let favoritesOnly=false;
 function showFavorites(enabled){
   favoritesOnly=enabled;
   $('favorites').setAttribute('aria-pressed',enabled);
 }
-$('favorites').onclick=()=>{showFavorites(!favoritesOnly);update()};
+$('favorites').onclick=()=>{showFavorites(!favoritesOnly);rearrange(update)};
 function setLayout(list){
   $('groups').classList.toggle('list',list);
   $('layout').setAttribute('aria-pressed',list);
@@ -102,14 +149,15 @@ function setLayout(list){
 try{setLayout(localStorage.getItem('outbook-layout')==='list')}catch{setLayout(false)}
 $('layout').onclick=()=>{
   const list=!$('groups').classList.contains('list');
-  setLayout(list);
+  rearrange(()=>setLayout(list));
   try{localStorage.setItem('outbook-layout',list?'list':'grid')}catch{}
 };
 function selectTab(i){
   showFavorites(false);
+  const direction=Math.sign(i-current);
   current=i;
   $('query').value=$('filter').value='';
-  render();
+  rearrange(render,direction);
 }
 let dragging=false;
 function moveCard(card,grid,index){
@@ -196,9 +244,12 @@ function render(){
     section.dataset.section=i;
     const fold=section.querySelector('.fold');
     grid.hidden=collapsed.has(g)&&!q;
+    grid.inert=grid.hidden;
     fold.setAttribute('aria-expanded',!grid.hidden);
     fold.onclick=()=>{
+      grid.classList.add('foldTransition');
       grid.hidden=!grid.hidden;
+      grid.inert=grid.hidden;
       if(grid.hidden)collapsed.add(g);else collapsed.delete(g);
       fold.setAttribute('aria-expanded',!grid.hidden);
     };
@@ -256,6 +307,7 @@ function update(){
   $('live').textContent=!total?'Add a website to start monitoring':
     counts.Checking?'Checking '+counts.Checking+' of '+total+' websites':
     Math.round(counts.Reachable/total*100)+'% reachable  |  Last check '+stamp;
+  $('check').classList.toggle('checking',counts.Checking>0);
   $('pulse').className=!total?'':counts.Checking?'Checking':counts.Error?'Error':
     counts.Reachable===total?'Reachable':'Maintenance';
   $('stats').innerHTML=['',...labels].map(label=>{
@@ -265,13 +317,21 @@ function update(){
   }).join('');
   orbit.setSites(states);
   document.querySelectorAll('.card').forEach(card=>{
-    showIcon(card);
     const label=state(card.site);
     card.hidden=(favoritesOnly && !card.site.favorite) || (!!filter && filter!==label);
+    if(card.hidden)return;
+    showIcon(card);
+    const result=results.get(card.site);
+    if(card.lastChild.hasChildNodes()&&card.displayed===result)return;
+    card.displayed=result;
     card.lastChild.innerHTML=dot(label)+label+'<div class="spacer"></div>'+(results.get(card.site)?.time || '…');
   });
   document.querySelectorAll('#groups section').forEach(el=>el.hidden=!el.querySelector('.grid > :not([hidden])') || ((!!filter || favoritesOnly) && !el.querySelector('.card:not([hidden])')));
   $('note').textContent=(!$('groups').querySelector('section:not([hidden])')?(favoritesOnly?'No favorites match. Use the star on a website to save it here. ':'No matching websites. '):'')+'Checks every '+data.minutes+' min while open · Private GitHub storage';
+}
+let repaint=0;
+function queueUpdate(){
+  if(!repaint)repaint=requestAnimationFrame(()=>{repaint=0;update()});
 }
 async function check(site){
   if(results.get(site)?.pending)return;
@@ -291,7 +351,7 @@ async function check(site){
     $('note').textContent='Check history unavailable. Check browser storage permissions.';
   });
   results.set(site,{label,checkedAt:Date.now(),time:(Number.isFinite(ms)?ms+' ms / ':'')+(code?'HTTP '+code+' · ':'')+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});
-  update();
+  queueUpdate();
 }
 function refresh(){
   const queue=all();
@@ -305,12 +365,12 @@ function refresh(){
   timer=setInterval(refresh,data.minutes*60000);
 }
 $('query').oninput=render;
-$('filter').onchange=update;
+$('filter').onchange=()=>rearrange(update);
 $('stats').onclick=e=>{
   const btn=e.target.closest('button');
   if(!btn)return;
   $('filter').value=btn.dataset.status===$('filter').value?'':btn.dataset.status;
-  update();
+  rearrange(update);
   $('stats').querySelector('[aria-pressed=true]').focus({preventScroll:true});
 };
 $('check').onclick=refresh;
@@ -461,6 +521,13 @@ async function api(route,method='GET',body){
   const response=await fetch('/api/'+route,{method,cache:'no-store',
     headers:{'X-Linkdeck':'1',...(body?{'Content-Type':'application/json'}:{})},
     body:JSON.stringify(body),signal:AbortSignal.timeout(22000)});
+  return parseResponse(response);
+}
+async function parseResponse(response){
+  if(response.error instanceof Error)throw response.error;
+  if(response.status===401 && response.url?.endsWith('/api/bookmarks')){
+    throw Object.assign(new Error('Please sign in.'),{status:401});
+  }
   const result=await response.json();
   if(!response.ok)throw Object.assign(new Error(result.error||'Request failed'),{status:response.status});
   return result;
@@ -472,7 +539,7 @@ function lockEditing(locked){
 async function save(){
   pruneBin();
   dirty=busy=true;
-  render();
+  rearrange(render);
   lockEditing(true);
   $('sync').textContent='Saving to GitHub...';
   try{
@@ -491,10 +558,17 @@ async function loadCollection(){
   if(busy||dirty||dragging||document.querySelector('dialog[open]'))return;
   busy=true;
   lockEditing(true);
-  const notice=data?$('sync'):$('message');
-  notice.textContent='Connecting...';
+  const notice=data?$('sync'):$('startupMessage');
+  if(!data){
+    $('login').hidden=true;
+    $('startup').hidden=false;
+    $('retry').hidden=true;
+    notice.textContent='Opening your workspace...';
+  }
   try{
-    const remote=await api('bookmarks');
+    const first=initialCollection;
+    initialCollection=null;
+    const remote=first?await parseResponse(await first):await api('bookmarks');
     if(!data||remote.sha!==sha){
       const next=remote.data?validate(remote.data):{minutes:5,tabs:[{name:'Workspace',groups:[{name:'General',sites:[]}]}]};
       data=next;
@@ -503,16 +577,27 @@ async function loadCollection(){
       selectTab(Math.min(current,data.tabs.length-1));
       refresh();
     }
+    if(document.body.classList.contains('locked'))document.body.classList.add('arrived');
+    $('startup').hidden=true;
+    $('login').hidden=true;
     document.body.classList.remove('locked');
     $('sync').textContent=sha?'Synced with GitHub':'Your first edit will create the collection on GitHub.';
   }catch(err){
-    if(err.status===401 && data)location.reload();
-    notice.textContent=err.status===401?'':err.message;
+    if(err.status===401){
+      if(data)return location.reload();
+      $('startup').hidden=true;
+      $('login').hidden=false;
+      $('password').focus();
+    }else{
+      notice.textContent=err instanceof SyntaxError?'Unexpected response. Check the deployment and try again.':err.message;
+      if(!data)$('retry').hidden=false;
+    }
   }finally{
     busy=false;
     lockEditing(false);
   }
 }
+$('retry').onclick=()=>loadCollection();
 $('login').onsubmit=async e=>{
   e.preventDefault();
   if(busy)return;

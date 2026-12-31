@@ -4,6 +4,7 @@ function toast(text){
   clearTimeout(toastTimer);
   $('toast').textContent=text;
   $('toast').hidden=false;
+  $('toast').getAnimations?.().forEach(animation=>{animation.currentTime=0});
   toastTimer=setTimeout(()=>$('toast').hidden=true,3000);
 }
 function button(label,action){

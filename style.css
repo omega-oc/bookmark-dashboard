@@ -32,7 +32,7 @@ h2{font-size:18px;letter-spacing:-.5px;overflow-wrap:anywhere;margin:0}
 .count{font-size:12px;background:#eeedea;border-radius:7px;padding:3px 7px;color:#777}
 .plain{padding:6px 9px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:12px 0 30px}
-.card{background:white;border:1px solid #e6e5e1;border-radius:16px;box-shadow:0 2px 4px #30251505;position:relative;transition:.18s}
+.card{background:white;border:1px solid #e6e5e1;border-radius:16px;box-shadow:0 2px 4px #30251505;position:relative}
 .card:hover{transform:translateY(-2px);box-shadow:0 6px 14px #3025150d;border-color:#cbc8c2}
 .card a{padding:21px 52px 21px 34px;text-decoration:none;color:inherit;gap:14px}
 .card button.plain{position:absolute;right:9px;top:11px}
@@ -220,11 +220,10 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
  .groupHead h2{max-width:51%}
 }
 @media(prefers-reduced-motion:no-preference){
- .fold::before,button,.card{transition:background-color .18s,color .18s,transform .18s,box-shadow .18s}
+ .fold::before,button,.card,header,body,select,input,textarea,.search,.tools,.host,.logo,.count,dialog,#login{transition:background-color .2s,color .2s,transform .18s,box-shadow .2s,border-color .2s,scale .15s}
  .star:hover{transform:scale(1.1)}
  #group:hover{transform:translateY(-2px)}
- dialog[open]{animation:reveal .17s ease-out}
- @keyframes reveal{from{opacity:0;transform:translateY(8px)}}
+
 }
 
 body:not(.locked)::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--photo,none) center/cover;opacity:.23;pointer-events:none}
@@ -257,3 +256,69 @@ body:not(.locked)::before{content:"";position:fixed;inset:0;z-index:-1;backgroun
 #settings,#check{flex:none}
 @media(min-width:760px){.list .status{width:305px}.list .card a{padding-right:405px}}
 @media(max-width:600px){.shortcuts{gap:6px}.shortcuts button{font-size:12px}.shortcuts kbd{display:none}.status{font-size:11px}}
+
+#startup{min-height:90vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;padding:24px}
+#startup img{border-radius:13px}
+#startupMessage{color:var(--muted);max-width:360px;line-height:1.5}
+@media(prefers-reduced-motion:no-preference){
+  #startup:has(#retry[hidden]) img{animation:breathe 1.5s ease-in-out infinite}
+  @keyframes breathe{50%{transform:scale(.94);opacity:.75}}
+}
+
+/* Keep interaction feedback brief and independent of network response times. */
+@media (prefers-reduced-motion:no-preference){
+  @keyframes enter{from{opacity:0;translate:0 9px}to{opacity:1;translate:0 0}}
+  @keyframes appear{from{opacity:0}to{opacity:1}}
+  @keyframes turn{to{rotate:360deg}}
+  @keyframes signalGlow{50%{opacity:.4;scale:.8}}
+  @keyframes toastLife{
+    0%,100%{opacity:0;translate:0 8px}
+    7%,92%{opacity:1;translate:0 0}
+  }
+  #login:not([hidden]),.arrived header{animation:enter .24s ease-out backwards}
+  .arrived main{animation:enter .3s cubic-bezier(.2,.8,.25,1) backwards}
+  .arrived .hero .collection{animation:enter .32s .04s ease-out backwards}
+  .arrived #orbit{animation:appear .4s ease-out backwards}
+  #toast{animation:toastLife 3s both}
+  button:active:not(:disabled,.grip){scale:.97}
+  .logo img{animation:appear .18s ease-out;transition:scale .22s ease-out}
+  .card a:hover img{scale:1.09}
+  .status::after{transition:translate .18s}
+  .status:hover::after{translate:2px 0}
+  .search:focus-within{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent)}
+  #check.checking{animation:turn 1.25s linear infinite}
+  #pulse.Checking{animation:signalGlow 1.1s ease-in-out infinite}
+  dialog[open]{animation:enter .18s ease-out}
+  dialog[open]::backdrop{animation:appear .16s ease-out}
+  @supports (transition-behavior:allow-discrete){
+    dialog,dialog[open]{
+      animation:none;
+      transition:opacity .16s,translate .2s ease-out,scale .2s ease-out,display .2s allow-discrete,overlay .2s allow-discrete;
+    }
+    dialog:not([open]){opacity:0;translate:0 8px;scale:.985;pointer-events:none}
+    dialog::backdrop,dialog[open]::backdrop{
+      animation:none;
+      transition:opacity .18s,display .2s allow-discrete,overlay .2s allow-discrete;
+    }
+    dialog:not([open])::backdrop{opacity:0;pointer-events:none}
+    @starting-style{
+      dialog[open]{opacity:0;translate:0 8px;scale:.985}
+      dialog[open]::backdrop{opacity:0}
+    }
+  }
+  @supports (interpolate-size:allow-keywords){
+    .grid.foldTransition{
+      interpolate-size:allow-keywords;
+      overflow:clip;overflow-clip-margin:16px;
+      transition:height .24s ease,opacity .16s,margin-block .24s ease,display .24s allow-discrete;
+    }
+    .grid[hidden]{height:0;opacity:0;margin-block:0}
+    @starting-style{.grid.foldTransition:not([hidden]){height:0;opacity:0;margin-block:0}}
+    .card details::details-content{
+      interpolate-size:allow-keywords;
+      overflow:clip;height:0;opacity:0;
+      transition:height .2s ease,opacity .18s,content-visibility .2s allow-discrete;
+    }
+    .card details[open]::details-content{height:auto;opacity:1}
+  }
+}

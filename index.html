@@ -8,9 +8,32 @@
 <link rel="icon" href="/icon-192.png">
 <meta name="theme-color" content="#182035">
 <title>Out Book • Bookmarks</title>
+<script>
+  // Begin session validation while the browser downloads the application.
+  let initialCollection=fetch('/api/bookmarks',{
+    cache:'no-store',headers:{'X-Linkdeck':'1'},signal:AbortSignal.timeout(22000)
+  }).catch(error=>({error}));
+  try{
+    const theme=localStorage.getItem('linkdeck-theme');
+    if(theme)document.documentElement.dataset.theme=theme;
+    else if(matchMedia('(prefers-color-scheme: dark)').matches)document.documentElement.dataset.theme='night';
+  }catch{}
+</script>
 <link rel="stylesheet" href="style.css">
+<script defer src="history.js"></script>
+<script defer src="orbit.js"></script>
+<script defer src="collection.js"></script>
+<script defer src="app.js"></script>
+<script defer src="features.js"></script>
+
 <body class="locked">
-<form id="login" class="wrap">
+<div id="startup" role="status">
+  <img src="/icon-192.png" alt="" width="44" height="44">
+  <strong>Out Book</strong>
+  <span id="startupMessage">Opening your workspace...</span>
+  <button id="retry" hidden>Try again</button>
+</div>
+<form id="login" class="wrap" hidden>
 <h1>Out Book</h1>
 <label>Dashboard password<input id="password" type="password" autocomplete="current-password" required></label>
 <button class="primary">Sign in</button>
@@ -57,9 +80,4 @@
 <p>Last 15 days on this browser</p><div id="entries"></div></dialog>
 <dialog id="panel"><div class="row"><h2 id="panelTitle"></h2><div class="spacer"></div><button id="panelClose" aria-label="Close">&times;</button></div><div id="panelContent"></div></dialog>
 <div id="toast" role="status" hidden></div>
-<script src="history.js"></script>
-<script src="orbit.js"></script>
-<script src="collection.js"></script>
-<script src="app.js"></script>
-<script src="features.js"></script>
 </html>

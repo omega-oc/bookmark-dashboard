@@ -16,11 +16,15 @@ module.exports=async(req,res)=>{
       headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','User-Agent':'Out Book','Content-Type':'application/json'}});
   }
   try{
-    const meta=await github('');
-    if(!meta.ok||!(await meta.json()).private)return fail(503,'Check the private repository name, owner and token access.');
     const path='/contents/data/bookmarks.json';
+    // Overlap read-only requests. Never return content or perform a write
+    // until the repository has been confirmed private.
+    const [meta,resultRead]=await Promise.all([
+      github(''),req.method==='GET'?github(path):null
+    ]);
+    if(!meta.ok||!(await meta.json()).private)return fail(503,'Check the private repository name, owner and token access.');
     if(req.method==='GET'){
-      const result=await github(path);
+      const result=resultRead;
       if(result.status===404)return res.json({sha:null,data:null});
       if(!result.ok)throw Error();
       const file=await result.json();
